@@ -67,8 +67,8 @@ ROW_RE = re.compile(
 
 COMBINING_MARKS = list(range(0x0300, 0x0370))
 TALL_LOWERCASE = set("bdfhklt\u0111\u0127\u0142\u00fe\u017f\u00df")
-# CP437 box drawing, blocks, shades, and geometric UI cells must stay strictly upright even in Italic
-UPRIGHT_CODEPOINTS = set(range(0x2500, 0x25E0)) - {0x25CC}
+# Box drawing, block elements, shades, Braille patterns, and geometric UI cells stay upright in Italic
+UPRIGHT_CODEPOINTS = (set(range(0x2500, 0x25E0)) - {0x25CC}) | set(range(0x2800, 0x2900))
 
 
 def glyph_name(codepoint):
@@ -771,7 +771,7 @@ def build_style(style=REGULAR_STYLE):
             lsb = glyph.xMin if glyph.numberOfContours > 0 else 0
             metrics[name] = (advance, lsb)
         fb.setupHorizontalMetrics(metrics)
-        fb.setupHorizontalHeader(ascent=ASCENT, descent=DESCENT, lineGap=50)
+        fb.setupHorizontalHeader(ascent=ASCENT, descent=DESCENT, lineGap=0)
         fb.font["hhea"].caretSlopeRise = style.caret_rise
         fb.font["hhea"].caretSlopeRun = style.caret_run
         fb.setupNameTable({
@@ -790,7 +790,7 @@ def build_style(style=REGULAR_STYLE):
         fb.setupOS2(
             sTypoAscender=ASCENT,
             sTypoDescender=DESCENT,
-            sTypoLineGap=50,
+            sTypoLineGap=0,
             usWinAscent=ASCENT,
             usWinDescent=-DESCENT,
             sxHeight=X_HEIGHT,
@@ -860,6 +860,9 @@ def build_font(styles=ALL_STYLES):
         ("IPA Extensions", 0x250, 0x2AF),
         ("Combining Diacritical Marks", 0x300, 0x36F),
         ("Latin Extended Additional", 0x1E00, 0x1EFF),
+        ("Box Drawing", 0x2500, 0x257F),
+        ("Block Elements", 0x2580, 0x259F),
+        ("Braille Patterns", 0x2800, 0x28FF),
     ]:
         present = [cp for cp in range(start, end + 1) if cp in supported]
         blocks[name] = {

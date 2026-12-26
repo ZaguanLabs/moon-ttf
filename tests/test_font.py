@@ -70,6 +70,9 @@ class MoonFontTests(unittest.TestCase):
             (0x250, 0x2AF),
             (0x300, 0x36F),
             (0x1E00, 0x1EFF),
+            (0x2500, 0x257F),
+            (0x2580, 0x259F),
+            (0x2800, 0x28FF),
         ]
         for start, end in ranges:
             missing = [cp for cp in range(start, end + 1) if cp not in self.cmap]
@@ -186,11 +189,11 @@ class MoonFontTests(unittest.TestCase):
             cp for cp, name in self.cmap.items()
             if self.glyf[name].numberOfContours == 0
         }
-        self.assertEqual(empty, {0x20, 0xA0, 0x34F})
+        self.assertEqual(empty, {0x20, 0xA0, 0x34F, 0x2800})
 
     def test_base_glyph_bounds(self):
         for codepoint, name in self.cmap.items():
-            if 0x300 <= codepoint <= 0x36F or codepoint in (0x20, 0xA0, 0x34F):
+            if 0x300 <= codepoint <= 0x36F or codepoint in (0x20, 0xA0, 0x34F, 0x2800):
                 continue
             glyph = self.glyf[name]
             self.assertGreaterEqual(glyph.xMin, -10, f"U+{codepoint:04X}")
@@ -350,10 +353,12 @@ class MoonFontTests(unittest.TestCase):
                 self.assertEqual(f["hhea"].caretSlopeRise, style.caret_rise)
                 self.assertEqual(f["hhea"].caretSlopeRun, style.caret_run)
 
-                # Identical line height & fixed 600u pitch across all 4 styles
+                # Identical line height (0 lineGap for seamless terminal box drawing) & 600u pitch
                 self.assertEqual(f["head"].unitsPerEm, 1000)
                 self.assertEqual(f["hhea"].ascent, 1100)
                 self.assertEqual(f["hhea"].descent, -300)
+                self.assertEqual(f["hhea"].lineGap, 0)
+                self.assertEqual(f["OS/2"].sTypoLineGap, 0)
                 self.assertEqual(f["post"].isFixedPitch, 1)
                 self.assertEqual(f["OS/2"].xAvgCharWidth, 600)
                 self.assertTrue(f["head"].flags & 0x0002)
@@ -371,7 +376,7 @@ class MoonFontTests(unittest.TestCase):
                     g = glyf[name]
                     expected_lsb = g.xMin if g.numberOfContours > 0 else 0
                     self.assertEqual(hmtx[name][1], expected_lsb)
-                    if not (0x300 <= cp <= 0x36F or cp in (0x20, 0xA0, 0x34F)):
+                    if not (0x300 <= cp <= 0x36F or cp in (0x20, 0xA0, 0x34F, 0x2800)):
                         self.assertGreaterEqual(g.xMin, x_lo, f"{style.slug} U+{cp:04X}")
                         self.assertLessEqual(g.xMax, x_hi, f"{style.slug} U+{cp:04X}")
                         self.assertGreaterEqual(g.yMin, -300, f"{style.slug} U+{cp:04X}")
@@ -382,13 +387,16 @@ class MoonFontTests(unittest.TestCase):
                     shaped = shape(seq, font_path=path)
                     self.assertEqual(sum(item["ax"] for item in shaped), len(seq) * 600)
 
-                # CP437 box drawing stays strictly upright cell-edge 0..600, -300..800 even in Italic
-                for cp in (0x2500, 0x2502, 0x250C, 0x2554, 0x2588):
+                # Box drawing & blocks span full cell height (-300..1100) and stay upright in Italic
+                for cp in (0x2502, 0x2503, 0x2551, 0x2588):
+                    g = glyf[cmap[cp]]
+                    self.assertEqual((g.yMin, g.yMax), (-300, 1100), f"{style.slug} U+{cp:04X}")
+                for cp in (0x2500, 0x250C, 0x2554, 0x256D, 0x256E, 0x256F, 0x2570, 0x28FF):
                     g = glyf[cmap[cp]]
                     self.assertGreaterEqual(g.xMin, 0, f"{style.slug} U+{cp:04X}")
                     self.assertLessEqual(g.xMax, 600, f"{style.slug} U+{cp:04X}")
                     self.assertGreaterEqual(g.yMin, -300, f"{style.slug} U+{cp:04X}")
-                    self.assertLessEqual(g.yMax, 800, f"{style.slug} U+{cp:04X}")
+                    self.assertLessEqual(g.yMax, 1100, f"{style.slug} U+{cp:04X}")
 
         # Verify true Bold has bolder stem width than Regular (e.g. `l` stem thickness)
         reg_i = fonts["Regular"]["glyf"]["I"]

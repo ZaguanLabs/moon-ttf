@@ -6,9 +6,11 @@ bracketed serifs, subtle ~1.65:1 vertical-dominant stroke contrast, classic doub
 `a/g`, and CP437 character, crafted as smooth cubic Bezier outlines rather than traced
 pixels or skeletonized polylines.
 
-Version 1.400 has 1103 Unicode mappings (including `U+FB00..U+FB06` presentation
+Version 1.400 has 1471 Unicode mappings (including `U+FB00..U+FB06` presentation
 ligatures), comprehensive international Latin coverage, Norwegian and Spanish support,
-CP437 symbols and exact cell-edge box drawing, 106 coding ligatures active by default in
+complete Unicode Box Drawing (`U+2500..U+257F`), Block Elements (`U+2580..U+259F`), and
+Braille Patterns (`U+2800..U+28FF`) spanning the full zero-lineGap cell height (`-300..1100`)
+for seamless `btop`/TUI rendering, 106 coding ligatures active by default in
 `calt` and `liga`, and 26 opt-in discretionary (`dlig`) and historical (`hlig`) letter
 ligatures (`fi fl ff ffi ffl ft fj st ct sp Th Qu tt fb fh fk ffb ffh ffk` and long-s
 `ſt ſi ſl ſs ſſ ſſi ſſl`) kept off by default so code identifiers and prose stay crisp.

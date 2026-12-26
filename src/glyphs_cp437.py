@@ -34,183 +34,198 @@ from drawing import (
     v_rect,
 )
 
-# Exact seamless CP437 cell box coordinates (12x22 * 50u -> x=0..600, y=-300..800)
+# Exact seamless terminal cell box coordinates matching full line height (x=0..600, y=-300..1100)
 BOX_X0, BOX_X1 = 0, 600
-BOX_Y0, BOX_Y1 = -300, 800
-BOX_CX, BOX_CY = 300, 250
+BOX_Y0, BOX_Y1 = -300, 1100
+BOX_CX, BOX_CY = 300, 350   # horizontal rule center aligned with cap-height midpoint (0..700)
+BOX_MID = (BOX_Y0 + BOX_Y1) // 2  # 400: exact 50/50 split for half/eighth block elements
 SINGLE_W = 64
+HEAVY_W = 124
 DOUBLE_W = 52
 DOUBLE_GAP = 68  # center-to-center offset from axis: +/- (DOUBLE_W/2 + DOUBLE_GAP/2) = +/- 60
 DOUBLE_OFF = (DOUBLE_W + DOUBLE_GAP) / 2.0  # 60
 
 
 def _box_glyph(up=0, down=0, left=0, right=0):
-    """Build exact, razor-sharp CP437 box drawing glyph (0=none, 1=single, 2=double)."""
+    """Build exact, razor-sharp Unicode box drawing glyph (0=none, 1=light, 2=double, 3=heavy)."""
     style = current_style()
     p = recording()
     single_w = 82 if style.bold else SINGLE_W
+    heavy_w = 152 if style.bold else HEAVY_W
     double_w = 64 if style.bold else DOUBLE_W
     off = 64 if style.bold else DOUBLE_OFF
     sw = single_w / 2.0
+    hw = heavy_w / 2.0
     dw = double_w / 2.0
 
-    # Horizontal arms
-    def h_bounds(dir_type):
-        return (BOX_CY - sw, BOX_CY + sw) if dir_type == 1 else None
+    def half_w(kind):
+        if kind == 3:
+            return hw
+        if kind == 2:
+            return off + dw
+        if kind == 1:
+            return sw
+        return 0.0
 
-    # Determine inner meeting offsets for double vs single junctions
-    v_outer_l = BOX_CX - (off + dw) if (up == 2 or down == 2) else (BOX_CX - sw if (up == 1 or down == 1) else BOX_CX)
-    v_outer_r = BOX_CX + (off + dw) if (up == 2 or down == 2) else (BOX_CX + sw if (up == 1 or down == 1) else BOX_CX)
-    v_inner_l = BOX_CX - (off - dw) if (up == 2 or down == 2) else BOX_CX
-    v_inner_r = BOX_CX + (off - dw) if (up == 2 or down == 2) else BOX_CX
+    v_ext = max(half_w(up), half_w(down))
+    h_ext = max(half_w(left), half_w(right))
+    v_outer_l = BOX_CX - v_ext
+    v_outer_r = BOX_CX + v_ext
+    h_outer_b = BOX_CY - h_ext
+    h_outer_t = BOX_CY + h_ext
 
-    h_outer_b = BOX_CY - (off + dw) if (left == 2 or right == 2) else (BOX_CY - sw if (left == 1 or right == 1) else BOX_CY)
-    h_outer_t = BOX_CY + (off + dw) if (left == 2 or right == 2) else (BOX_CY + sw if (left == 1 or right == 1) else BOX_CY)
-    h_inner_b = BOX_CY - (off - dw) if (left == 2 or right == 2) else BOX_CY
-    h_inner_t = BOX_CY + (off - dw) if (left == 2 or right == 2) else BOX_CY
-
-    # Single vertical segments
-    if up == 1:
-        y_start = h_outer_b if (left or right) else BOX_CY
-        if down == 1:
-            y_start = BOX_CY
+    # Light (1) or Heavy (3) vertical segments
+    if up in (1, 3):
+        vw = hw if up == 3 else sw
+        if down in (1, 3):
+            y_start = BOX_CY - (hw if (down == 3 and up == 1) else vw)
+            if left == 3 or right == 3:
+                y_start = min(y_start, BOX_CY - hw)
         elif left == 2 or right == 2:
             y_start = h_outer_t - double_w
-        elif left == 1 or right == 1:
+        elif left or right:
             y_start = h_outer_b
-        rectangle(p, BOX_CX - sw, y_start, BOX_CX + sw, BOX_Y1)
-    if down == 1:
-        y_end = h_outer_t if (left or right) else BOX_CY
-        if up == 1:
-            y_end = BOX_CY
+        else:
+            y_start = BOX_CY - vw
+        rectangle(p, BOX_CX - vw, y_start, BOX_CX + vw, BOX_Y1)
+
+    if down in (1, 3):
+        vw = hw if down == 3 else sw
+        if up in (1, 3):
+            y_end = BOX_CY + (hw if (up == 3 and down == 1) else vw)
+            if left == 3 or right == 3:
+                y_end = max(y_end, BOX_CY + hw)
         elif left == 2 or right == 2:
             y_end = h_outer_b + double_w
-        elif left == 1 or right == 1:
+        elif left or right:
             y_end = h_outer_t
-        rectangle(p, BOX_CX - sw, BOX_Y0, BOX_CX + sw, y_end)
+        else:
+            y_end = BOX_CY + vw
+        rectangle(p, BOX_CX - vw, BOX_Y0, BOX_CX + vw, y_end)
 
-    # Single horizontal segments
-    if left == 1:
-        x_end = v_outer_r if (up or down) else BOX_CX
-        if right == 1:
-            x_end = BOX_CX
+    # Light (1) or Heavy (3) horizontal segments
+    if left in (1, 3):
+        hh = hw if left == 3 else sw
+        if right in (1, 3):
+            x_end = BOX_CX + (hw if (right == 3 and left == 1) else hh)
+            if up == 3 or down == 3:
+                x_end = max(x_end, BOX_CX + hw)
         elif up == 2 or down == 2:
             x_end = v_outer_l + double_w
-        elif up == 1 or down == 1:
+        elif up or down:
             x_end = v_outer_r
-        rectangle(p, BOX_X0, BOX_CY - sw, x_end, BOX_CY + sw)
-    if right == 1:
-        x_start = v_outer_l if (up or down) else BOX_CX
-        if left == 1:
-            x_start = BOX_CX
+        else:
+            x_end = BOX_CX + hh
+        rectangle(p, BOX_X0, BOX_CY - hh, x_end, BOX_CY + hh)
+
+    if right in (1, 3):
+        hh = hw if right == 3 else sw
+        if left in (1, 3):
+            x_start = BOX_CX - (hw if (left == 3 and right == 1) else hh)
+            if up == 3 or down == 3:
+                x_start = min(x_start, BOX_CX - hw)
         elif up == 2 or down == 2:
             x_start = v_outer_r - double_w
-        elif up == 1 or down == 1:
+        elif up or down:
             x_start = v_outer_l
-        rectangle(p, x_start, BOX_CY - sw, BOX_X1, BOX_CY + sw)
+        else:
+            x_start = BOX_CX - hh
+        rectangle(p, x_start, BOX_CY - hh, BOX_X1, BOX_CY + hh)
 
-    # Double vertical segments (left rail & right rail independently trimmed!)
+    # Double (2) vertical segments (left rail & right rail independently trimmed)
     if up == 2:
-        # Left rail
         if left == 2:
             yl = BOX_CY + off - dw
-        elif left == 1:
-            yl = BOX_CY - sw
+        elif left in (1, 3):
+            yl = BOX_CY - half_w(left)
         elif right == 2 and down == 0:
             yl = BOX_CY - off - dw
-        elif right == 1 and down == 0:
-            yl = BOX_CY - sw
+        elif right in (1, 3) and down == 0:
+            yl = BOX_CY - half_w(right)
         else:
             yl = BOX_CY
         rectangle(p, BOX_CX - off - dw, yl, BOX_CX - off + dw, BOX_Y1)
-        # Right rail
         if right == 2:
             yr = BOX_CY + off - dw
-        elif right == 1:
-            yr = BOX_CY - sw
+        elif right in (1, 3):
+            yr = BOX_CY - half_w(right)
         elif left == 2 and down == 0:
             yr = BOX_CY - off - dw
-        elif left == 1 and down == 0:
-            yr = BOX_CY - sw
+        elif left in (1, 3) and down == 0:
+            yr = BOX_CY - half_w(left)
         else:
             yr = BOX_CY
         rectangle(p, BOX_CX + off - dw, yr, BOX_CX + off + dw, BOX_Y1)
 
     if down == 2:
-        # Left rail
         if left == 2:
             yl = BOX_CY - off + dw
-        elif left == 1:
-            yl = BOX_CY + sw
+        elif left in (1, 3):
+            yl = BOX_CY + half_w(left)
         elif right == 2 and up == 0:
             yl = BOX_CY + off + dw
-        elif right == 1 and up == 0:
-            yl = BOX_CY + sw
+        elif right in (1, 3) and up == 0:
+            yl = BOX_CY + half_w(right)
         else:
             yl = BOX_CY
         rectangle(p, BOX_CX - off - dw, BOX_Y0, BOX_CX - off + dw, yl)
-        # Right rail
         if right == 2:
             yr = BOX_CY - off + dw
-        elif right == 1:
-            yr = BOX_CY + sw
+        elif right in (1, 3):
+            yr = BOX_CY + half_w(right)
         elif left == 2 and up == 0:
             yr = BOX_CY + off + dw
-        elif left == 1 and up == 0:
-            yr = BOX_CY + sw
+        elif left in (1, 3) and up == 0:
+            yr = BOX_CY + half_w(left)
         else:
             yr = BOX_CY
         rectangle(p, BOX_CX + off - dw, BOX_Y0, BOX_CX + off + dw, yr)
 
-    # Double horizontal segments (top rail & bottom rail independently trimmed!)
+    # Double (2) horizontal segments (top rail & bottom rail independently trimmed)
     if left == 2:
-        # Top rail
         if up == 2:
             xt = BOX_CX - off + dw
-        elif up == 1:
-            xt = BOX_CX + sw
+        elif up in (1, 3):
+            xt = BOX_CX + half_w(up)
         elif down == 2 and right == 0:
             xt = BOX_CX + off + dw
-        elif down == 1 and right == 0:
-            xt = BOX_CX + sw
+        elif down in (1, 3) and right == 0:
+            xt = BOX_CX + half_w(down)
         else:
             xt = BOX_CX
         rectangle(p, BOX_X0, BOX_CY + off - dw, xt, BOX_CY + off + dw)
-        # Bottom rail
         if down == 2:
             xb = BOX_CX - off + dw
-        elif down == 1:
-            xb = BOX_CX + sw
+        elif down in (1, 3):
+            xb = BOX_CX + half_w(down)
         elif up == 2 and right == 0:
             xb = BOX_CX + off + dw
-        elif up == 1 and right == 0:
-            xb = BOX_CX + sw
+        elif up in (1, 3) and right == 0:
+            xb = BOX_CX + half_w(up)
         else:
             xb = BOX_CX
         rectangle(p, BOX_X0, BOX_CY - off - dw, xb, BOX_CY - off + dw)
 
     if right == 2:
-        # Top rail
         if up == 2:
             xt = BOX_CX + off - dw
-        elif up == 1:
-            xt = BOX_CX - sw
+        elif up in (1, 3):
+            xt = BOX_CX - half_w(up)
         elif down == 2 and left == 0:
             xt = BOX_CX - off - dw
-        elif down == 1 and left == 0:
-            xt = BOX_CX - sw
+        elif down in (1, 3) and left == 0:
+            xt = BOX_CX - half_w(down)
         else:
             xt = BOX_CX
         rectangle(p, xt, BOX_CY + off - dw, BOX_X1, BOX_CY + off + dw)
-        # Bottom rail
         if down == 2:
             xb = BOX_CX + off - dw
-        elif down == 1:
-            xb = BOX_CX - sw
+        elif down in (1, 3):
+            xb = BOX_CX - half_w(down)
         elif up == 2 and left == 0:
             xb = BOX_CX - off - dw
-        elif up == 1 and left == 0:
-            xb = BOX_CX - sw
+        elif up in (1, 3) and left == 0:
+            xb = BOX_CX - half_w(up)
         else:
             xb = BOX_CX
         rectangle(p, xb, BOX_CY - off - dw, BOX_X1, BOX_CY - off + dw)
@@ -218,21 +233,170 @@ def _box_glyph(up=0, down=0, left=0, right=0):
     return p
 
 
+def _box_arc(down=True, right=True):
+    """Exact quarter-circle rounded box corner (╭ ╮ ╯ ╰) flush with BOX_X0..X1 & BOX_Y0..Y1."""
+    style = current_style()
+    sw = (82 if style.bold else SINGLE_W) / 2.0
+    r = 220.0
+    k = 0.5522847498307936
+    # Build ╭ (down & right) in canonical orientation, then mirror cleanly for ╮, ╯, ╰
+    cx = BOX_CX + r
+    cy = BOX_CY - r
+    ro = r + sw
+    ri = r - sw
+    p = recording()
+    pb = PathBuilder(p)
+    # Outer edge from bottom-left up vertical leg, around quarter-circle, to right edge
+    pb.move(BOX_CX - sw, BOX_Y0)
+    pb.line(BOX_CX - sw, cy)
+    pb.curve((BOX_CX - sw, cy + k * ro), (cx - k * ro, BOX_CY + sw), (cx, BOX_CY + sw))
+    pb.line(BOX_X1, BOX_CY + sw)
+    pb.line(BOX_X1, BOX_CY - sw)
+    pb.line(cx, BOX_CY - sw)
+    pb.curve((cx - k * ri, BOX_CY - sw), (BOX_CX + sw, cy + k * ri), (BOX_CX + sw, cy))
+    pb.line(BOX_CX + sw, BOX_Y0)
+    pb.close(clockwise=True)
+
+    sx = 1 if right else -1
+    tx = 0 if right else (BOX_X0 + BOX_X1)
+    if down:
+        if right:
+            return p
+        return transformed(p, Transform(sx, 0, 0, 1, tx, 0))
+    # For ╰ / ╯ (up & right / up & left): rebuild directly so top leg hits exact BOX_Y1!
+    p2 = recording()
+    cy2 = BOX_CY + r
+    pb2 = PathBuilder(p2)
+    pb2.move(BOX_CX - sw, BOX_Y1)
+    pb2.line(BOX_CX + sw, BOX_Y1)
+    pb2.line(BOX_CX + sw, cy2)
+    pb2.curve((BOX_CX + sw, cy2 - k * ri), (cx - k * ri, BOX_CY + sw), (cx, BOX_CY + sw))
+    pb2.line(BOX_X1, BOX_CY + sw)
+    pb2.line(BOX_X1, BOX_CY - sw)
+    pb2.line(cx, BOX_CY - sw)
+    pb2.curve((cx - k * ro, BOX_CY - sw), (BOX_CX - sw, cy2 - k * ro), (BOX_CX - sw, cy2))
+    pb2.close(clockwise=True)
+    if right:
+        return p2
+    return transformed(p2, Transform(sx, 0, 0, 1, tx, 0))
+
+
+def _box_dash(vertical=False, count=2, heavy=False):
+    """Evenly spaced dashed box-drawing line (┄ ┅ ┆ ┇ ┈ ┉ ┊ ┋ ╌ ╍ ╎ ╏)."""
+    style = current_style()
+    w = (152 if style.bold else HEAVY_W) if heavy else (82 if style.bold else SINGLE_W)
+    hw = w / 2.0
+    p = recording()
+    if vertical:
+        span = (BOX_Y1 - BOX_Y0) / float(count)
+        gap = span * 0.28
+        for i in range(count):
+            y0 = BOX_Y0 + i * span + gap * 0.5
+            y1 = BOX_Y0 + (i + 1) * span - gap * 0.5
+            rectangle(p, BOX_CX - hw, y0, BOX_CX + hw, y1)
+    else:
+        span = (BOX_X1 - BOX_X0) / float(count)
+        gap = span * 0.30
+        for i in range(count):
+            x0 = BOX_X0 + i * span + gap * 0.5
+            x1 = BOX_X0 + (i + 1) * span - gap * 0.5
+            rectangle(p, x0, BOX_CY - hw, x1, BOX_CY + hw)
+    return p
+
+
+def _box_diagonal(slash=True, backslash=False):
+    """Exact corner-to-corner box diagonals (╱ ╲ ╳) clipped to [0..600] x [-300..1100]."""
+    style = current_style()
+    hw = (82 if style.bold else SINGLE_W) * 0.58
+    p = recording()
+    if slash:
+        polygon(p, [
+            (BOX_X0, BOX_Y0), (BOX_X0 + hw, BOX_Y0),
+            (BOX_X1, BOX_Y1 - hw * 2.0), (BOX_X1, BOX_Y1),
+            (BOX_X1 - hw, BOX_Y1), (BOX_X0, BOX_Y0 + hw * 2.0),
+        ], clockwise=True)
+    if backslash:
+        polygon(p, [
+            (BOX_X0, BOX_Y1), (BOX_X0 + hw, BOX_Y1),
+            (BOX_X1, BOX_Y0 + hw * 2.0), (BOX_X1, BOX_Y0),
+            (BOX_X1 - hw, BOX_Y0), (BOX_X0, BOX_Y1 - hw * 2.0),
+        ], clockwise=True)
+    return p
+
+
 def build_box_and_blocks():
     g = {}
-    # All 40 CP437 box drawing characters (up, down, left, right)
+    # Complete Unicode Box Drawing block U+2500..U+257F (all 128 glyphs!)
+    # Tuple order: (up, down, left, right), weights: 0=none, 1=light, 2=double, 3=heavy
     spec = {
         0x2500: (0, 0, 1, 1),  # ─
+        0x2501: (0, 0, 3, 3),  # ━
         0x2502: (1, 1, 0, 0),  # │
+        0x2503: (3, 3, 0, 0),  # ┃
         0x250C: (0, 1, 0, 1),  # ┌
+        0x250D: (0, 1, 0, 3),  # ┍
+        0x250E: (0, 3, 0, 1),  # ┎
+        0x250F: (0, 3, 0, 3),  # ┏
         0x2510: (0, 1, 1, 0),  # ┐
+        0x2511: (0, 1, 3, 0),  # ┑
+        0x2512: (0, 3, 1, 0),  # ┒
+        0x2513: (0, 3, 3, 0),  # ┓
         0x2514: (1, 0, 0, 1),  # └
+        0x2515: (1, 0, 0, 3),  # ┕
+        0x2516: (3, 0, 0, 1),  # ┖
+        0x2517: (3, 0, 0, 3),  # ┗
         0x2518: (1, 0, 1, 0),  # ┘
+        0x2519: (1, 0, 3, 0),  # ┙
+        0x251A: (3, 0, 1, 0),  # ┚
+        0x251B: (3, 0, 3, 0),  # ┛
         0x251C: (1, 1, 0, 1),  # ├
+        0x251D: (1, 1, 0, 3),  # ┝
+        0x251E: (3, 1, 0, 1),  # ┞
+        0x251F: (1, 3, 0, 1),  # ┟
+        0x2520: (3, 3, 0, 1),  # ┠
+        0x2521: (3, 1, 0, 3),  # ┡
+        0x2522: (1, 3, 0, 3),  # ┢
+        0x2523: (3, 3, 0, 3),  # ┣
         0x2524: (1, 1, 1, 0),  # ┤
+        0x2525: (1, 1, 3, 0),  # ┥
+        0x2526: (3, 1, 1, 0),  # ┦
+        0x2527: (1, 3, 1, 0),  # ┧
+        0x2528: (3, 3, 1, 0),  # ┨
+        0x2529: (3, 1, 3, 0),  # ┩
+        0x252A: (1, 3, 3, 0),  # ┪
+        0x252B: (3, 3, 3, 0),  # ┫
         0x252C: (0, 1, 1, 1),  # ┬
+        0x252D: (0, 1, 3, 1),  # ┭
+        0x252E: (0, 1, 1, 3),  # ┮
+        0x252F: (0, 1, 3, 3),  # ┯
+        0x2530: (0, 3, 1, 1),  # ┰
+        0x2531: (0, 3, 3, 1),  # ┱
+        0x2532: (0, 3, 1, 3),  # ┲
+        0x2533: (0, 3, 3, 3),  # ┳
         0x2534: (1, 0, 1, 1),  # ┴
+        0x2535: (1, 0, 3, 1),  # ┵
+        0x2536: (1, 0, 1, 3),  # ┶
+        0x2537: (1, 0, 3, 3),  # ┷
+        0x2538: (3, 0, 1, 1),  # ┸
+        0x2539: (3, 0, 3, 1),  # ┹
+        0x253A: (3, 0, 1, 3),  # ┺
+        0x253B: (3, 0, 3, 3),  # ┻
         0x253C: (1, 1, 1, 1),  # ┼
+        0x253D: (1, 1, 3, 1),  # ┽
+        0x253E: (1, 1, 1, 3),  # ┾
+        0x253F: (1, 1, 3, 3),  # ┿
+        0x2540: (3, 1, 1, 1),  # ╀
+        0x2541: (1, 3, 1, 1),  # ╁
+        0x2542: (3, 3, 1, 1),  # ╂
+        0x2543: (3, 1, 3, 1),  # ╃
+        0x2544: (3, 1, 1, 3),  # ╄
+        0x2545: (1, 3, 3, 1),  # ╅
+        0x2546: (1, 3, 1, 3),  # ╆
+        0x2547: (3, 1, 3, 3),  # ╇
+        0x2548: (1, 3, 3, 3),  # ╈
+        0x2549: (3, 3, 3, 1),  # ╉
+        0x254A: (3, 3, 1, 3),  # ╊
+        0x254B: (3, 3, 3, 3),  # ╋
         0x2550: (0, 0, 2, 2),  # ═
         0x2551: (2, 2, 0, 0),  # ║
         0x2552: (0, 1, 0, 2),  # ╒
@@ -262,22 +426,69 @@ def build_box_and_blocks():
         0x256A: (1, 1, 2, 2),  # ╪
         0x256B: (2, 2, 1, 1),  # ╫
         0x256C: (2, 2, 2, 2),  # ╬
+        0x2574: (0, 0, 1, 0),  # ╴
+        0x2575: (1, 0, 0, 0),  # ╵
+        0x2576: (0, 0, 0, 1),  # ╶
+        0x2577: (0, 1, 0, 0),  # ╷
+        0x2578: (0, 0, 3, 0),  # ╸
+        0x2579: (3, 0, 0, 0),  # ╹
+        0x257A: (0, 0, 0, 3),  # ╺
+        0x257B: (0, 3, 0, 0),  # ╻
+        0x257C: (0, 0, 1, 3),  # ╼
+        0x257D: (1, 3, 0, 0),  # ╽
+        0x257E: (0, 0, 3, 1),  # ╾
+        0x257F: (3, 1, 0, 0),  # ╿
     }
     for cp, dirs in spec.items():
         g[chr(cp)] = _box_glyph(*dirs)
 
-    # Exact sharp Block Elements
-    p = recording(); rectangle(p, BOX_X0, BOX_Y0, BOX_X1, BOX_Y1); g["\u2588"] = p  # █
-    p = recording(); rectangle(p, BOX_X0, BOX_CY, BOX_X1, BOX_Y1); g["\u2580"] = p  # ▀
-    p = recording(); rectangle(p, BOX_X0, BOX_Y0, BOX_X1, BOX_CY); g["\u2584"] = p  # ▄
-    p = recording(); rectangle(p, BOX_X0, BOX_Y0, BOX_CX, BOX_Y1); g["\u258c"] = p  # ▌
+    # Dashed box-drawing variants (U+2504..U+250B, U+254C..U+254F)
+    g["\u2504"] = _box_dash(vertical=False, count=3, heavy=False)  # ┄
+    g["\u2505"] = _box_dash(vertical=False, count=3, heavy=True)   # ┅
+    g["\u2506"] = _box_dash(vertical=True, count=3, heavy=False)   # ┆
+    g["\u2507"] = _box_dash(vertical=True, count=3, heavy=True)    # ┇
+    g["\u2508"] = _box_dash(vertical=False, count=4, heavy=False)  # ┈
+    g["\u2509"] = _box_dash(vertical=False, count=4, heavy=True)   # ┉
+    g["\u250a"] = _box_dash(vertical=True, count=4, heavy=False)   # ┊
+    g["\u250b"] = _box_dash(vertical=True, count=4, heavy=True)    # ┋
+    g["\u254c"] = _box_dash(vertical=False, count=2, heavy=False)  # ╌
+    g["\u254d"] = _box_dash(vertical=False, count=2, heavy=True)   # ╍
+    g["\u254e"] = _box_dash(vertical=True, count=2, heavy=False)   # ╎
+    g["\u254f"] = _box_dash(vertical=True, count=2, heavy=True)    # ╏
+
+    # Rounded box corners (btop default!) U+256D..U+2570
+    g["\u256d"] = _box_arc(down=True, right=True)    # ╭
+    g["\u256e"] = _box_arc(down=True, right=False)   # ╮
+    g["\u256f"] = _box_arc(down=False, right=False)  # ╯
+    g["\u2570"] = _box_arc(down=False, right=True)   # ╰
+
+    # Diagonals U+2571..U+2573
+    g["\u2571"] = _box_diagonal(slash=True, backslash=False)  # ╱
+    g["\u2572"] = _box_diagonal(slash=False, backslash=True)  # ╲
+    g["\u2573"] = _box_diagonal(slash=True, backslash=True)   # ╳
+
+    # Complete Unicode Block Elements block U+2580..U+259F (all 32 glyphs!)
+    cell_h = BOX_Y1 - BOX_Y0  # 1400
+    cell_w = BOX_X1 - BOX_X0  # 600
+    p = recording(); rectangle(p, BOX_X0, BOX_MID, BOX_X1, BOX_Y1); g["\u2580"] = p  # ▀
+    # Lower 1/8 .. 8/8 blocks (▁▂▃▄▅▆▇█, U+2581..U+2588)
+    for k in range(1, 9):
+        p = recording()
+        rectangle(p, BOX_X0, BOX_Y0, BOX_X1, BOX_Y0 + round(cell_h * k / 8.0))
+        g[chr(0x2580 + k)] = p
+    # Left 7/8 .. 1/8 blocks (▉▊▋▌▍▎▏, U+2589..U+258F)
+    for idx, k in enumerate(range(7, 0, -1)):
+        p = recording()
+        rectangle(p, BOX_X0, BOX_Y0, BOX_X0 + round(cell_w * k / 8.0), BOX_Y1)
+        g[chr(0x2589 + idx)] = p
     p = recording(); rectangle(p, BOX_CX, BOX_Y0, BOX_X1, BOX_Y1); g["\u2590"] = p  # ▐
 
-    # Crisp uniform geometric Shades (░ ▒ ▓) — clean 6x11 grid inside 600x1100!
+    # Crisp uniform geometric Shades (░ ▒ ▓) — exact 6x14 grid inside 600x1400!
     cell = 100
+    n_rows = cell_h // cell  # 14
     # ░ LIGHT SHADE (25% density)
     p = recording()
-    for row in range(11):
+    for row in range(n_rows):
         y = BOX_Y0 + row * cell
         for col in range(6):
             if (col + (row % 2) * 2) % 4 == 0:
@@ -287,7 +498,7 @@ def build_box_and_blocks():
 
     # ▒ MEDIUM SHADE (50% crisp checkerboard)
     p = recording()
-    for row in range(11):
+    for row in range(n_rows):
         y = BOX_Y0 + row * cell
         for col in range(6):
             if (row + col) % 2 == 0:
@@ -298,13 +509,61 @@ def build_box_and_blocks():
     # ▓ DARK SHADE (75% density: full block with crisp 25% CCW holes!)
     p = recording()
     rectangle(p, BOX_X0, BOX_Y0, BOX_X1, BOX_Y1, clockwise=True)
-    for row in range(11):
+    for row in range(n_rows):
         y = BOX_Y0 + row * cell
         for col in range(6):
             if (col + (row % 2) * 2) % 4 == 0:
                 x = col * cell
                 rectangle(p, x + 15, y + 15, x + 85, y + 85, clockwise=False)
     g["\u2593"] = p
+
+    # Upper 1/8 (▔ U+2594) and Right 1/8 (▕ U+2595)
+    p = recording(); rectangle(p, BOX_X0, BOX_Y1 - round(cell_h / 8.0), BOX_X1, BOX_Y1); g["\u2594"] = p
+    p = recording(); rectangle(p, BOX_X1 - round(cell_w / 8.0), BOX_Y0, BOX_X1, BOX_Y1); g["\u2595"] = p
+
+    # Quadrants (▖ ▗ ▘ ▙ ▚ ▛ ▜ ▝ ▞ ▟, U+2596..U+259F): bits (UL, UR, LL, LR)
+    quads = {
+        0x2596: (0, 0, 1, 0),  # ▖
+        0x2597: (0, 0, 0, 1),  # ▗
+        0x2598: (1, 0, 0, 0),  # ▘
+        0x2599: (1, 0, 1, 1),  # ▙
+        0x259A: (1, 0, 0, 1),  # ▚
+        0x259B: (1, 1, 1, 0),  # ▛
+        0x259C: (1, 1, 0, 1),  # ▜
+        0x259D: (0, 1, 0, 0),  # ▝
+        0x259E: (0, 1, 1, 0),  # ▞
+        0x259F: (0, 1, 1, 1),  # ▟
+    }
+    for cp, (ul, ur, ll, lr) in quads.items():
+        p = recording()
+        if ul:
+            rectangle(p, BOX_X0, BOX_MID, BOX_CX, BOX_Y1)
+        if ur:
+            rectangle(p, BOX_CX, BOX_MID, BOX_X1, BOX_Y1)
+        if ll:
+            rectangle(p, BOX_X0, BOX_Y0, BOX_CX, BOX_MID)
+        if lr:
+            rectangle(p, BOX_CX, BOX_Y0, BOX_X1, BOX_MID)
+        g[chr(cp)] = p
+
+    # Complete Unicode Braille Patterns U+2800..U+28FF (all 256 glyphs for btop graphs!)
+    # Standard Unicode bit-to-(col, row) mapping where row 0 is top, row 3 is bottom:
+    # bit 0 -> (0,0), bit 1 -> (0,1), bit 2 -> (0,2), bit 6 -> (0,3)
+    # bit 3 -> (1,0), bit 4 -> (1,1), bit 5 -> (1,2), bit 7 -> (1,3)
+    braille_xs = (172, 428)
+    braille_ys = (896, 566, 234, -96)
+    dot_r = 66 if current_style().bold else 56
+    bit_pos = [
+        (0, 0), (0, 1), (0, 2),
+        (1, 0), (1, 1), (1, 2),
+        (0, 3), (1, 3),
+    ]
+    for bits in range(256):
+        p = recording()
+        for bit, (col, row) in enumerate(bit_pos):
+            if bits & (1 << bit):
+                ellipse(p, braille_xs[col], braille_ys[row], dot_r, dot_r, _raw=True)
+        g[chr(0x2800 + bits)] = p
 
     # ■ BLACK SQUARE, ▬ BLACK RECTANGLE
     p = recording(); rectangle(p, 110, 110, 490, 490); g["\u25a0"] = p

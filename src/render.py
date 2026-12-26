@@ -140,12 +140,12 @@ def international_specimen():
         text = " ".join("\u25cc" + mark for mark in marks[offset:offset + 32])
         y = specimen.line(text, 64, y, 25, spacing=5)
     y += 20
-    specimen.label("CP437 GREEK · SYMBOLS · BOX DRAWING", 64, y)
+    specimen.label("BOX DRAWING · BLOCK ELEMENTS · BRAILLE · CP437 SYMBOLS", 64, y)
     y += 30
     for text in [
         "α ß Γ π Σ σ µ τ Φ Θ Ω δ ∞ φ ε ∩ ≡ ± ≥ ≤ ⌠ ⌡ ÷ ≈ ° ∙ · √ ⁿ ²",
-        "┌─┬─┐ ╔═╦═╗ ╒═╤═╕ ╓─╥─╖ ├─┼─┤ ╠═╬═╣",
-        "└─┴─┘ ╚═╩═╝ ╘═╧═╛ ╙─╨─╜ │ ─ ║ ═ ░ ▒ ▓ █",
+        "┌─┬─┐ ┏━┳━┓ ╔═╦═╗ ╭───╮ ├─┼─┤ ┣━╋━┫ ╠═╬═╣ ╱╲╳",
+        "└─┴─┘ ┗━┻━┛ ╚═╩═╝ ╰───╯ │ ┃ ║ ▁▂▃▄▅▆▇█ ▏▎▍▌▋▊▉ ░▒▓ ⣀⣤⣶⣿",
     ]:
         y = specimen.line(text, 64, y, 28, spacing=7)
     specimen.save("moon-international.png", y + 34)
@@ -431,7 +431,7 @@ def code_in_action_specimen():
 
 
 def terminal_in_action_specimen():
-    """Render a crisp terminal session showcasing CP437 box drawing, shades, and alignment."""
+    """Render a crisp terminal & btop showcase at exact natural line height (no row-step hack)."""
     fg = "#e6edf2"
     user_c = "#95d5b2"
     path_c = "#8ecae6"
@@ -440,159 +440,171 @@ def terminal_in_action_specimen():
     box_c = "#5b7a98"
     op = "#c8a2f8"
     bar_hi = "#7cc6fe"
-    bar_lo = "#34465a"
     ok_c = "#95d5b2"
+    warm = "#f29e74"
 
-    # At size=30: exact integer cell_w=18px, box_h=33px (Sun 12x22 at 1.5x HiDPI!)
-    size = 30
-    box_step = 33
-    text_step = 38
+    # At size=25: exact integer cell_w=15px, natural line height = 1400*25/1000 = 35px!
+    size = 25
+    row_h = 35
 
-    # Each entry: (spans, step_after). Every box line is exactly 72 columns wide.
+    def _box_row(border_ch, cells, widths):
+        out = [(border_ch, box_c)]
+        for cell_spans, w in zip(cells, widths):
+            used = sum(len(s) for s, _ in cell_spans)
+            out.extend(cell_spans)
+            if used < w:
+                out.append((" " * (w - used), fg))
+            out.append((border_ch, box_c))
+        return out
+
     rows = [
         (
             [
                 ("stig@spifflemonk", user_c), (":", fg), ("~/dev/moon", path_c), ("$ ", fg),
-                ("make verify", fg),
+                ("btop --utf-force", fg),
             ],
-            text_step + 4,
+            row_h + 6,
         ),
         (
             [
-                ("╔══════════════════════════════════════════════════════════════════════╗", box_c),
+                ("╭─", box_c), ("¹cpu", accent), ("─" * 41, box_c),
+                ("┬─", box_c), ("²mem", accent), ("─" * 19, box_c), ("╮", box_c),
             ],
-            box_step,
+            row_h,
+        ),
+        (
+            _box_row("│", [
+                [(" CPU 38%  ", fg), ("⣀⣤⣶⣿⣷⣦⣤⣀⣤⣶⣿⣷⣦⣤⣀⣤⣶⣿⣷⣦⣤⣀⣤⣶⣿", bar_hi)],
+                [(" RAM ", fg), ("14.2 / 32 GiB", ok_c)],
+            ], [46, 24]),
+            row_h,
+        ),
+        (
+            _box_row("│", [
+                [(" Load     ", dim), ("▁▂▃▄▅▆▇██▇▆▅▄▃▂▁▂▃▄▅▆▇██▇▆▅▄▃▂▁", ok_c)],
+                [(" ", fg), ("████████████▓▓░░░", bar_hi)],
+            ], [46, 24]),
+            row_h,
+        ),
+        (
+            _box_row("│", [
+                [(" Core 0-7 ", dim), ("24% 41% 38% 52% 19% 33% 44% 29%", warm)],
+                [(" Swap ", dim), ("0.0 GiB  ▏", fg)],
+            ], [46, 24]),
+            row_h,
         ),
         (
             [
-                ("║ ", box_c), ("MOON REGULAR 1.400", accent),
-                ("  ·  ", dim), ("Sun 12x22 Inspired Serif Coding Font", fg),
-                ("          ", fg), ("║", box_c),
+                ("╰" + "─" * 46 + "┴" + "─" * 24 + "╯", box_c),
             ],
-            box_step,
+            row_h + 6,
         ),
         (
             [
-                ("╠══════════════════════════╦═══════════════════╦═══════════════════════╣", box_c),
+                ("╔" + "═" * 71 + "╗", box_c),
             ],
-            box_step,
+            row_h,
+        ),
+        (
+            _box_row("║", [
+                [(" MOON 1.400 · 4-STYLE FAMILY", accent), ("  ·  ", dim), ("Regular / Bold / Italic / Bold Italic", fg)],
+            ], [71]),
+            row_h,
         ),
         (
             [
-                ("║ ", box_c), ("Latin & IPA Blocks       ", fg), ("║ ", box_c), (" 1103 codepoints  ", accent),
-                ("║ ", box_c), ("████████████████████ ", bar_hi), (" ║", box_c),
+                ("╠" + "═" * 26 + "╦" + "═" * 19 + "╦" + "═" * 24 + "╣", box_c),
             ],
-            box_step,
+            row_h,
+        ),
+        (
+            _box_row("║", [
+                [(" Box + Blocks + Braille", fg)],
+                [("  416 TUI glyphs", accent)],
+                [(" ", fg), ("██████████████████████", bar_hi)],
+            ], [26, 19, 24]),
+            row_h,
         ),
         (
             [
-                ("╟──────────────────────────╫───────────────────╫───────────────────────╢", box_c),
+                ("╟" + "─" * 26 + "╫" + "─" * 19 + "╫" + "─" * 24 + "╢", box_c),
             ],
-            box_step,
+            row_h,
+        ),
+        (
+            _box_row("║", [
+                [(" Coding Ligatures (calt)", fg)],
+                [("  106 operators", op)],
+                [(" ", fg), ("████████████████▓▓▒▒░░", bar_hi)],
+            ], [26, 19, 24]),
+            row_h,
         ),
         (
             [
-                ("║ ", box_c), ("Coding Ligatures (calt)  ", fg), ("║ ", box_c), ("  106 operators   ", op),
-                ("║ ", box_c), ("███████████████▓▓▒▒░ ", bar_hi), (" ║", box_c),
+                ("╚" + "═" * 26 + "╩" + "═" * 19 + "╩" + "═" * 24 + "╝", box_c),
             ],
-            box_step,
+            row_h + 6,
         ),
         (
             [
-                ("╟──────────────────────────╫───────────────────╫───────────────────────╢", box_c),
+                ("┌" + "─" * 16 + "┬" + "─" * 23 + "┬" + "─" * 30 + "┐", box_c),
             ],
-            box_step,
+            row_h,
+        ),
+        (
+            _box_row("│", [
+                [(" Colon & URL", fg)],
+                [(" http://10.0.0.3:8080", path_c)],
+                [(" OK  ", ok_c), ("00:12:34  std::vector", fg)],
+            ], [16, 23, 30]),
+            row_h,
+        ),
+        (
+            _box_row("│", [
+                [(" Identifiers", fg)],
+                [(" stig still const", fg)],
+                [(" OK  ", ok_c), ("no default typo liga", dim)],
+            ], [16, 23, 30]),
+            row_h,
+        ),
+        (
+            _box_row("│", [
+                [(" Operators", fg)],
+                [(" a !== b && x >= 0", op)],
+                [(" OK  ", ok_c), ("ch <- [| 0..<n |] |> f", op)],
+            ], [16, 23, 30]),
+            row_h,
         ),
         (
             [
-                ("║ ", box_c), ("Fixed Advance & hmtx LSB ", fg), ("║ ", box_c), (" 600u / 1000 UPM  ", ok_c),
-                ("║ ", box_c), ("████████████████████ ", ok_c), (" ║", box_c),
+                ("└" + "─" * 16 + "┴" + "─" * 23 + "┴" + "─" * 30 + "┘", box_c),
             ],
-            box_step,
-        ),
-        (
-            [
-                ("╚══════════════════════════╩═══════════════════╩═══════════════════════╝", box_c),
-            ],
-            text_step + 6,
-        ),
-        (
-            [
-                ("┌────────────────┬───────────────────────┬─────────────────────────────┐", box_c),
-            ],
-            box_step,
-        ),
-        (
-            [
-                ("│ ", box_c), ("Check          ", accent), ("│ ", box_c), ("Sample                ", accent),
-                ("│ ", box_c), ("Result                      ", accent), ("│", box_c),
-            ],
-            box_step,
-        ),
-        (
-            [
-                ("├────────────────┼───────────────────────┼─────────────────────────────┤", box_c),
-            ],
-            box_step,
-        ),
-        (
-            [
-                ("│ ", box_c), ("Colon & URL    ", fg), ("│ ", box_c), ("http://10.0.0.3:8080  ", path_c),
-                ("│ ", box_c), ("OK  ", ok_c), ("00:12:34  std::vector   ", fg), ("│", box_c),
-            ],
-            box_step,
-        ),
-        (
-            [
-                ("│ ", box_c), ("Identifiers    ", fg), ("│ ", box_c), ("stig still const      ", fg),
-                ("│ ", box_c), ("OK  ", ok_c), ("no default typo liga    ", dim), ("│", box_c),
-            ],
-            box_step,
-        ),
-        (
-            [
-                ("│ ", box_c), ("Operators      ", fg), ("│ ", box_c), ("a !== b && x >= 0     ", op),
-                ("│ ", box_c), ("OK  ", ok_c), ("ch <- [| 0..<n |] |> f  ", op), ("│", box_c),
-            ],
-            box_step,
-        ),
-        (
-            [
-                ("└────────────────┴───────────────────────┴─────────────────────────────┘", box_c),
-            ],
-            text_step + 6,
-        ),
-        (
-            [
-                ("Ran 22 tests in 0.48s · ", dim), ("OK", ok_c),
-                ("   fc-validate: ", dim), ("Satisfy en language", ok_c),
-            ],
-            text_step,
+            row_h + 6,
         ),
         (
             [
                 ("stig@spifflemonk", user_c), (":", fg), ("~/dev/moon", path_c), ("$ ", fg),
                 ("█", bar_hi),
             ],
-            text_step,
+            row_h,
         ),
     ]
 
     for spans, _ in rows:
         line_text = "".join(chunk for chunk, _ in spans)
-        if line_text[0] in "╔║╠╟╚┌│├└":
-            if len(line_text) != 72:
-                raise ValueError(f"Terminal box line must be 72 chars, got {len(line_text)}: {line_text!r}")
+        if line_text[0] in "╭│╰╔║╠╟╚┌├└":
+            if len(line_text) != 73:
+                raise ValueError(f"Terminal box line must be 73 chars, got {len(line_text)}: {line_text!r}")
 
     total_rows_h = sum(step for _, step in rows)
-    width = 1420
-    height = 24 * 2 + 48 + 34 + 22 + total_rows_h + 20
+    width = 1220
+    height = 24 * 2 + 48 + 34 + 22 + total_rows_h + 18
     img, _, x0, y = _draw_window_frame(
         width,
         height,
-        title="stig@spifflemonk: ~/dev/moon — bash",
-        status_left="Moon Regular · 30px · CP437 exact cell-edge box drawing",
-        status_right="72×17 · 18×33px grid (12×22 @ 1.5×)",
+        title="stig@spifflemonk: ~/dev/moon — btop",
+        status_left="Moon Regular · 25px · seamless 1400u box drawing · 0 lineGap",
+        status_right="73×19 · exact 15×35px terminal cells",
     )
 
     for spans, step in rows:

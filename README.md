@@ -46,7 +46,7 @@ Designed and tested at real editor sizes (14px–24px) as well as HiDPI displays
 - **Unmistakable coding characters:** Dotted slender `0` vs `O`, distinct `1 / l / I`, classic double-story `a` and `g`, angled Sun 12x22 ascender flags on `b d h k`, and optically centered `:`, `;`, `.`, `,`, `i`, `l`, and `r`.
 - **106 coding ligatures active by default (`calt` + `liga`):** Axis-aligned arrows, pipes, comparisons, shifts, ranges, comments, logical assignments, and Oxford brackets — curated to avoid collisions with real syntax (e.g. Rust `(|x|)` / `(||)`, C++ `Vec<::T>` / `Vec<int*>`, and `/**/`).
 - **Zero surprise prose mutations:** Typographic and historical letter ligatures (`fi fl ff ffi ffl ft fj st ct sp Th Qu tt fb fh fk ffb ffh ffk` and long-s `ſt ſi ſl ſs ſſ ſſi ſſl`) are strictly **opt-in** via `dlig` and `hlig`, so code identifiers and everyday words (`stig`, `still`, `const`, `first`, `filter`, `struct`) stay crisp by default.
-- **International Latin & CP437:** 1103 Unicode mappings (1244 glyphs), canonical `ccmp` composition, zero-width combining marks, dedicated Norwegian (`æ ø å Æ Ø Å`) and Spanish (`ñ Ñ á é í ó ú ü`) forms, and exact cell-edge CP437 box drawing.
+- **International Latin, Box Drawing, Blocks & Braille:** 1471 Unicode mappings (1612 glyphs), canonical `ccmp` composition, zero-width combining marks, dedicated Norwegian (`æ ø å Æ Ø Å`) and Spanish (`ñ Ñ á é í ó ú ü`) forms, complete Unicode Box Drawing (`U+2500..U+257F`, including `btop` rounded corners `╭╮╯╰`), Block Elements (`U+2580..U+259F`), and Braille Patterns (`U+2800..U+28FF`) spanning the full zero-lineGap cell height (`-300..1100`) for unbroken terminal borders.
 
 ## Ligatures
 
@@ -90,8 +90,11 @@ Moon covers every codepoint across these Unicode Latin blocks, plus CP437 Greek,
 | IPA Extensions | 96/96 |
 | Combining Diacritical Marks | 112/112 |
 | Latin Extended Additional | 256/256 |
+| Box Drawing (`U+2500..U+257F`) | 128/128 |
+| Block Elements (`U+2580..U+259F`) | 32/32 |
+| Braille Patterns (`U+2800..U+28FF`) | 256/256 |
 
-The generated [coverage report](dist/coverage.json) records the exact counts (1103 Unicode mappings, 1244 glyphs). CJK, Arabic, Hebrew, Indic, and other non-Latin scripts are outside this release's scope.
+The generated [coverage report](dist/coverage.json) records the exact counts (1471 Unicode mappings, 1612 glyphs). CJK, Arabic, Hebrew, Indic, and other non-Latin scripts are outside this release's scope.
 
 ![International specimen](specimens/moon-international.png)
 
