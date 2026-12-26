@@ -7,12 +7,15 @@ from drawing import (
     arrow,
     calligraphic_stroke,
     chevron,
+    current_style,
     diagonal_bar,
     ellipse,
+    h_rect,
     polyline,
     recording,
     rectangle,
     transformed,
+    v_rect,
 )
 
 # 106 coding ligatures aligned to AXIS=300 and Moon's Sun 12x22 serif geometry.
@@ -78,12 +81,14 @@ def _wave(pen, x0, x1, cy=AXIS, amp=68, rx=28, ry=26, periods=1, flat_end_left=F
 
 
 def _eq_bars(pen, x0, x1, offset=76, half_h=25):
+    style = current_style()
     for y in (AXIS - offset, AXIS + offset):
-        rectangle(pen, x0, y - half_h, x1, y + half_h)
+        h_rect(pen, x0, y - half_h, x1, y + half_h, scale=style.line_scale)
 
 
 def ligature_glyph(sequence, base_glyphs=None):
     """Build crisp, operator-axis-aligned coding ligatures matching Moon's Sun 12x22 style."""
+    style = current_style()
     pen = recording()
     width = len(sequence) * ADVANCE
     center = width / 2.0
@@ -118,9 +123,9 @@ def ligature_glyph(sequence, base_glyphs=None):
     elif sequence == ">>-":
         chevron(pen, 249, AXIS, size=150, width=w, direction=-1)
         chevron(pen, 468, AXIS, size=150, width=w, direction=-1)
-        rectangle(pen, 446, AXIS - 25, width - 84, AXIS + 25)
+        h_rect(pen, 446, AXIS - 25, width - 84, AXIS + 25, scale=style.line_scale)
     elif sequence == "-<<":
-        rectangle(pen, 84, AXIS - 25, width - 446, AXIS + 25)
+        h_rect(pen, 84, AXIS - 25, width - 446, AXIS + 25, scale=style.line_scale)
         chevron(pen, width - 468, AXIS, size=150, width=w, direction=1)
         chevron(pen, width - 249, AXIS, size=150, width=w, direction=1)
     elif sequence == ">->":
@@ -132,17 +137,17 @@ def ligature_glyph(sequence, base_glyphs=None):
 
     # Maps-to & pointer-to-member arrows
     elif sequence == "|->":
-        rectangle(pen, 96, AXIS - 186, 150, AXIS + 186)
+        v_rect(pen, 96, AXIS - 186, 150, AXIS + 186)
         arrow(pen, 144, width - 96, y=AXIS, width=w, right=True)
     elif sequence == "<-|":
         arrow(pen, 96, width - 144, y=AXIS, width=w, left=True, right=False)
-        rectangle(pen, width - 150, AXIS - 186, width - 96, AXIS + 186)
+        v_rect(pen, width - 150, AXIS - 186, width - 96, AXIS + 186)
     elif sequence == "|=>":
-        rectangle(pen, 96, AXIS - 192, 150, AXIS + 192)
+        v_rect(pen, 96, AXIS - 192, 150, AXIS + 192)
         arrow(pen, 144, width - 96, y=AXIS, width=w, right=True, double=True)
     elif sequence == "<=|":
         arrow(pen, 96, width - 144, y=AXIS, width=w, left=True, right=False, double=True)
-        rectangle(pen, width - 150, AXIS - 192, width - 96, AXIS + 192)
+        v_rect(pen, width - 150, AXIS - 192, width - 96, AXIS + 192)
     elif sequence == "->*" and base_glyphs is not None:
         arrow(pen, 84, 1136, y=AXIS, width=w, right=True)
         transformed(base_glyphs["*"], Transform(1, 0, 0, 1, 1180, -40)).replay(pen)
@@ -166,12 +171,12 @@ def ligature_glyph(sequence, base_glyphs=None):
         _wave(pen, 84, width - 84, cy=AXIS, amp=68, rx=28, ry=26, periods=2)
     elif sequence == "~=":
         # Distinct 2-stroke approx-equal ≃ (wave cleanly above single bar)
-        rectangle(pen, 84, AXIS - 109, width - 84, AXIS - 59)
+        h_rect(pen, 84, AXIS - 109, width - 84, AXIS - 59, scale=style.line_scale)
         _wave(pen, 92, width - 92, cy=AXIS + 72, amp=48, rx=27, ry=24)
     elif sequence == "=~":
         # Distinct 3-stroke regex match ≅ (wave comfortably spaced above =)
-        rectangle(pen, 84, AXIS - 167, width - 84, AXIS - 121)
-        rectangle(pen, 84, AXIS - 57, width - 84, AXIS - 11)
+        h_rect(pen, 84, AXIS - 167, width - 84, AXIS - 121, scale=style.bar_scale)
+        h_rect(pen, 84, AXIS - 57, width - 84, AXIS - 11, scale=style.bar_scale)
         _wave(pen, 94, width - 94, cy=AXIS + 114, amp=40, rx=26, ry=22)
     elif sequence == "!~":
         # Distinct slashed wave ≁ (regex non-match, no misleading = bar)
@@ -183,13 +188,14 @@ def ligature_glyph(sequence, base_glyphs=None):
     # ------------------------------------------------------------------
     elif sequence in ("==", "===", "!=", "!==", "=/="):
         if sequence in ("===", "!=="):
-            ys = (AXIS - 126, AXIS, AXIS + 126)
+            gap3 = 138 if style.bold else 126
+            ys = (AXIS - gap3, AXIS, AXIS + gap3)
         elif sequence == "=/=":
             ys = (AXIS - 80, AXIS + 80)
         else:
             ys = (AXIS - 76, AXIS + 76)
         for y in ys:
-            rectangle(pen, 82, y - 25, width - 82, y + 25)
+            h_rect(pen, 82, y - 25, width - 82, y + 25, scale=style.line_scale)
         if sequence == "!=":
             diagonal_bar(pen, center + 132, AXIS + 226, center - 132, AXIS - 226, 54)
         elif sequence == "!==":
@@ -206,7 +212,7 @@ def ligature_glyph(sequence, base_glyphs=None):
             polyline(pen, [(width - 230, 548), (230, 366), (width - 230, 184)], 52)
         else:
             polyline(pen, [(230, 548), (width - 230, 366), (230, 184)], 52)
-        rectangle(pen, 224, 62, width - 224, 114)
+        h_rect(pen, 224, 62, width - 224, 114, scale=style.line_scale)
 
     # ------------------------------------------------------------------
     # Bit-shifts, pipes & functional composition
@@ -239,16 +245,19 @@ def ligature_glyph(sequence, base_glyphs=None):
     elif sequence == "|>":
         # Crisp hollow pipe-forward triangle ▷ (all 3 corners evenly rounded)
         polyline(pen, [(268, AXIS + 198), (932, AXIS), (268, AXIS - 198), (268, AXIS + 198)], 52)
-        ellipse(pen, 268, AXIS + 198, 26, 26)
+        r_cap = 26 * (style.line_scale if style.bold else 1.0)
+        ellipse(pen, 268, AXIS + 198, r_cap, r_cap, _raw=True)
     elif sequence == "<|":
         # Crisp hollow pipe-backward triangle ◁ (all 3 corners evenly rounded)
         polyline(pen, [(932, AXIS + 198), (268, AXIS), (932, AXIS - 198), (932, AXIS + 198)], 52)
-        ellipse(pen, 932, AXIS + 198, 26, 26)
+        r_cap = 26 * (style.line_scale if style.bold else 1.0)
+        ellipse(pen, 932, AXIS + 198, r_cap, r_cap, _raw=True)
     elif sequence == "<|>":
         # Symmetric Haskell/FP Alternative diamond with crisp center divider
         polyline(pen, [(900, AXIS + 200), (340, AXIS), (900, AXIS - 200), (1460, AXIS), (900, AXIS + 200)], 50)
-        ellipse(pen, 900, AXIS + 200, 25, 25)
-        rectangle(pen, 875, AXIS - 200, 925, AXIS + 200)
+        r_cap = 25 * (style.line_scale if style.bold else 1.0)
+        ellipse(pen, 900, AXIS + 200, r_cap, r_cap, _raw=True)
+        v_rect(pen, 875, AXIS - 200, 925, AXIS + 200)
     elif sequence in ("<*>", "<$>", "<+>") and base_glyphs is not None:
         mid_char = sequence[1]
         dy = -40 if mid_char == "*" else 0
@@ -304,12 +313,14 @@ def ligature_glyph(sequence, base_glyphs=None):
                 transformed(base_glyphs["*"], Transform(1, 0, 0, 1, dx, 0)).replay(pen)
     elif sequence in ("<!--", "<!---"):
         chevron(pen, 140, AXIS, size=152, width=w, direction=1)
+        ehw_t = 42 if style.bold else 32
+        ehw_b = 27 if style.bold else 20
         pb = PathBuilder(pen)
-        pb.move(574, 594); pb.line(638, 594)
-        pb.line(626, 206); pb.line(586, 206)
+        pb.move(606 - ehw_t, 594); pb.line(606 + ehw_t, 594)
+        pb.line(606 + ehw_b, 206); pb.line(606 - ehw_b, 206)
         pb.close(clockwise=True)
         ellipse(pen, 606, 86, 46, 46)
-        rectangle(pen, 780, AXIS - 26, width - 84, AXIS + 26)
+        h_rect(pen, 780, AXIS - 26, width - 84, AXIS + 26, scale=style.line_scale)
     elif sequence == "#!" and base_glyphs is not None:
         transformed(base_glyphs["#"], Transform(1, 0, 0, 1, 48, 0)).replay(pen)
         transformed(base_glyphs["!"], Transform(1, 0, 0, 1, 548, 0)).replay(pen)
@@ -326,19 +337,19 @@ def ligature_glyph(sequence, base_glyphs=None):
     # Logic, nullish, ranges, assignment & punctuation
     # ------------------------------------------------------------------
     elif sequence in ("--", "---"):
-        rectangle(pen, 84, AXIS - 28, width - 84, AXIS + 28)
+        h_rect(pen, 84, AXIS - 28, width - 84, AXIS + 28, scale=style.line_scale)
     elif sequence in ("++", "+++"):
-        rectangle(pen, 84, AXIS - 28, width - 84, AXIS + 28)
+        h_rect(pen, 84, AXIS - 28, width - 84, AXIS + 28, scale=style.line_scale)
         xs = (340, 860) if sequence == "++" else (380, 900, 1420)
         for x in xs:
-            rectangle(pen, x - 28, AXIS - 208, x + 28, AXIS + 208)
+            v_rect(pen, x - 28, AXIS - 208, x + 28, AXIS + 208)
     elif sequence in ("||", "|||"):
         xs = (392, width - 392) if sequence == "||" else (484, 900, 1316)
         for x in xs:
-            rectangle(pen, x - 29, -160, x + 29, 750)
+            v_rect(pen, x - 29, -160, x + 29, 750)
     elif sequence == "||=":
         for x in (270, 560):
-            rectangle(pen, x - 29, -160, x + 29, 750)
+            v_rect(pen, x - 29, -160, x + 29, 750)
         _eq_bars(pen, 750, 1559)
     elif sequence in ("&&", "&&&", "&&=") and base_glyphs is not None:
         if sequence == "&&":
@@ -407,14 +418,14 @@ def ligature_glyph(sequence, base_glyphs=None):
     # Oxford brackets [| and |] (content-hugging margins matching [ and ])
     # ------------------------------------------------------------------
     elif sequence == "[|":
-        rectangle(pen, 400, -140, 460, 740)
-        rectangle(pen, 610, -140, 670, 740)
-        rectangle(pen, 400, 686, 980, 740)
-        rectangle(pen, 400, -140, 980, -86)
+        v_rect(pen, 400, -140, 460, 740, anchor="left")
+        v_rect(pen, 610, -140, 670, 740)
+        h_rect(pen, 400, 686, 980, 740, anchor="top")
+        h_rect(pen, 400, -140, 980, -86, anchor="bottom")
     elif sequence == "|]":
-        rectangle(pen, 740, -140, 800, 740)
-        rectangle(pen, 530, -140, 590, 740)
-        rectangle(pen, 220, 686, 800, 740)
-        rectangle(pen, 220, -140, 800, -86)
+        v_rect(pen, 740, -140, 800, 740, anchor="right")
+        v_rect(pen, 530, -140, 590, 740)
+        h_rect(pen, 220, 686, 800, 740, anchor="top")
+        h_rect(pen, 220, -140, 800, -86, anchor="bottom")
 
     return pen

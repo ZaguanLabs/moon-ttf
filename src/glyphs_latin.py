@@ -16,8 +16,10 @@ from drawing import (
     STEM_U,
     XH,
     calligraphic_stroke,
+    current_style,
     diagonal_bar,
     ellipse,
+    h_rect,
     horiz_serif,
     merged,
     modulated_ring,
@@ -29,6 +31,7 @@ from drawing import (
     serif_stem,
     superellipse,
     transformed,
+    v_rect,
 )
 from fontTools.misc.transform import Transform
 
@@ -54,7 +57,11 @@ def _d_bowl(pen, x_stem, y0, y1, x_right, w_vert=84, w_horiz=50, k=0.60):
     pb.line(x_stem, y0)
     pb.close(clockwise=True)
 
-    ix0 = x_stem + 32
+    style = current_style()
+    if style.bold:
+        w_vert = w_vert * 1.34
+        w_horiz = w_horiz * 1.24
+    ix0 = x_stem + (46 if style.bold else 32)
     ix1 = x_right - w_vert
     iy0 = y0 + w_horiz
     iy1 = y1 - w_horiz
@@ -82,6 +89,7 @@ def _d_bowl(pen, x_stem, y0, y1, x_right, w_vert=84, w_horiz=50, k=0.60):
 
 def _b_double_bowl(pen, x_stem):
     """Draw ONE unified seamless double-bowl outer contour + two crisp inner counters for B."""
+    style = current_style()
     ym = 376.0
     # Outer clockwise contour with crisp waist pinch
     pb = PathBuilder(pen)
@@ -96,30 +104,40 @@ def _b_double_bowl(pen, x_stem):
     pb.close(clockwise=True)
 
     # Upper inner CCW counter
-    ix0 = x_stem + 42
+    ix0 = x_stem + (54 if style.bold else 42)
+    wh = 58 if style.bold else 48
+    u_r = 382 if style.bold else 408
+    u_bot = 404 if style.bold else 398
+    l_top = 348 if style.bold else 354
+    l_r = 412 if style.bold else 440
     pbu = PathBuilder(pen)
-    pbu.move(ix0, CAP - 48)
-    pbu.line(282, CAP - 48)
-    pbu.curve((366, CAP - 48), (408, 608), (408, 530))
-    pbu.curve((408, 444), (366, 398), (282, 398))
-    pbu.line(ix0, 398)
+    pbu.move(ix0, CAP - wh)
+    pbu.line(282, CAP - wh)
+    pbu.curve((u_r - 42, CAP - wh), (u_r, 608), (u_r, 530))
+    pbu.curve((u_r, 444), (u_r - 42, u_bot), (282, u_bot))
+    pbu.line(ix0, u_bot)
     pbu.close(clockwise=False)
 
     # Lower inner CCW counter
     pbl = PathBuilder(pen)
-    pbl.move(ix0, 354)
-    pbl.line(296, 354)
-    pbl.curve((392, 354), (440, 296), (440, 196))
-    pbl.curve((440, 96), (392, 48), (296, 48))
-    pbl.line(ix0, 48)
+    pbl.move(ix0, l_top)
+    pbl.line(296, l_top)
+    pbl.curve((l_r - 48, l_top), (l_r, 296), (l_r, 196))
+    pbl.curve((l_r, 96), (l_r - 48, wh), (296, wh))
+    pbl.line(ix0, wh)
     pbl.close(clockwise=False)
 
 
 def _side_bowl(pen, x_stem, y0, y1, x_outer, side="right", w_vert=82, w_horiz=46, pinch=0.72):
     """Draw a lowercase modulated bowl (b/p right-side or d/q left-side) with calligraphic pinch."""
+    style = current_style()
+    if style.bold:
+        w_vert = w_vert * 1.34
+        w_horiz = w_horiz * 1.24
     cy = (y0 + y1) / 2.0
     ry = (y1 - y0) / 2.0
     k = 0.59
+    stem_in = 40 if style.bold else 28
     if side == "right":
         rx = x_outer - x_stem
         pb = PathBuilder(pen)
@@ -130,7 +148,7 @@ def _side_bowl(pen, x_stem, y0, y1, x_outer, side="right", w_vert=82, w_horiz=46
         pb.curve((x_stem + rx * 0.34, y0), (x_stem + rx * 0.14, y0), (x_stem, y0 + 68))
         pb.close(clockwise=True)
 
-        ix0 = x_stem + 28
+        ix0 = x_stem + stem_in
         ix1 = x_outer - w_vert
         iy0 = y0 + w_horiz
         iy1 = y1 - w_horiz
@@ -155,7 +173,7 @@ def _side_bowl(pen, x_stem, y0, y1, x_outer, side="right", w_vert=82, w_horiz=46
         pb.curve((x_stem - rx * 0.34, y0), (x_stem - rx * 0.14, y0), (x_stem, y0 + 68))
         pb.close(clockwise=True)
 
-        ix0 = x_stem - 28
+        ix0 = x_stem - stem_in
         ix1 = x_outer + w_vert
         iy0 = y0 + w_horiz
         iy1 = y1 - w_horiz
@@ -189,6 +207,14 @@ def _arch_shoulder_with_stem(
 
     Eliminates any seam/bulge between the arch and right vertical stem on n, h, m, ŋ.
     """
+    style = current_style()
+    if style.bold:
+        ws = 1.24 if w_stem <= 72 else style.stem_scale
+        w_stem = w_stem * ws
+        w_arch = w_arch * style.bar_scale
+        sh = sh * style.serif_h_scale
+        bot_l = bot_l * style.serif_ext_scale
+        bot_r = bot_r * style.serif_ext_scale
     half = w_stem / 2.0
     xr_out = x_right_stem + half
     xr_in = x_right_stem - half
@@ -250,17 +276,20 @@ def _arch_shoulder_with_stem(
 
 def _s_curve(pen, x0, x1, y0, y1, w_spine=84, w_arch=46, upper_inset=14):
     """Draw a classic modulated serif S/s with integrated crisp vertical serif terminals."""
+    style = current_style()
     cx = (x0 + x1) / 2.0
     h = y1 - y0
     ym = y0 + h * 0.52
     rx = w_spine / 2.0
     ry = w_arch / 2.0
+    rx_eff = rx * (1.24 if rx <= 32 else style.stroke_rx_scale) if style.bold else rx
+    ry_eff = ry * style.stroke_ry_scale if style.bold else ry
     x_top_r = x1 - upper_inset - 18
-    x_top_l = x0 + upper_inset + rx * 0.90
-    x_bot_r = x1 - rx * 0.90
+    x_top_l = x0 + upper_inset + rx_eff * 0.90
+    x_bot_r = x1 - rx_eff * 0.90
     x_bot_l = x0 + 20
-    y_top = y1 - ry
-    y_bot = y0 + ry
+    y_top = y1 - ry_eff
+    y_bot = y0 + ry_eff
 
     cubics = [
         (
@@ -297,37 +326,41 @@ def _s_curve(pen, x0, x1, y0, y1, w_spine=84, w_arch=46, upper_inset=14):
     calligraphic_stroke(pen, cubics, rx=rx, ry=ry, angle=-0.16, samples_per_seg=10)
 
     # Seamlessly integrated top-right vertical serif
+    sp = 8 if style.bold else 0
     pb = PathBuilder(pen)
-    pb.move(x_top_r - 22, y1 - h * 0.26)
+    pb.move(x_top_r - 22 - sp, y1 - h * 0.26)
     pb.line(x_top_r + 16, y1 - h * 0.26)
     pb.line(x_top_r + 18, y1 - 8)
-    pb.line(x_top_r - 12, y1 - 8)
-    pb.qcurve((x_top_r - 22, y1 - h * 0.11), (x_top_r - 50, y1 - h * 0.06))
-    pb.line(x_top_r - 28, y1 - h * 0.18)
+    pb.line(x_top_r - 12 - sp, y1 - 8)
+    pb.qcurve((x_top_r - 22 - sp, y1 - h * 0.11), (x_top_r - 50 - sp, y1 - h * 0.06))
+    pb.line(x_top_r - 28 - sp, y1 - h * 0.18)
     pb.close(clockwise=True)
 
     # Seamlessly integrated bottom-left vertical serif
     pb2 = PathBuilder(pen)
     pb2.move(x_bot_l - 18, y0 + 8)
-    pb2.line(x_bot_l + 12, y0 + 8)
-    pb2.qcurve((x_bot_l + 22, y0 + h * 0.11), (x_bot_l + 50, y0 + h * 0.06))
-    pb2.line(x_bot_l + 28, y0 + h * 0.18)
-    pb2.line(x_bot_l + 22, y0 + h * 0.26)
+    pb2.line(x_bot_l + 12 + sp, y0 + 8)
+    pb2.qcurve((x_bot_l + 22 + sp, y0 + h * 0.11), (x_bot_l + 50 + sp, y0 + h * 0.06))
+    pb2.line(x_bot_l + 28 + sp, y0 + h * 0.18)
+    pb2.line(x_bot_l + 22 + sp, y0 + h * 0.26)
     pb2.line(x_bot_l - 16, y0 + h * 0.26)
     pb2.close(clockwise=True)
 
 
 def _c_curve(pen, x0, x1, y0, y1, w_spine=84, w_arch=48, top_open=0.22, bot_open=0.19, close_bot_x=None):
     """Draw a classic modulated serif C/c with seamlessly integrated top-right vertical serif."""
+    style = current_style()
     h = y1 - y0
     cy = (y0 + y1) / 2.0
     rx = w_spine / 2.0
     ry = w_arch / 2.0
-    xl = x0 + rx
+    rx_eff = rx * (1.24 if rx <= 32 else style.stroke_rx_scale) if style.bold else rx
+    ry_eff = ry * style.stroke_ry_scale if style.bold else ry
+    xl = x0 + rx_eff
     xr = x1 - 24
     cx = (xl + xr) / 2.0 + 14
-    yt = y1 - ry
-    yb = y0 + ry
+    yt = y1 - ry_eff
+    yb = y0 + ry_eff
     end_x = close_bot_x if close_bot_x is not None else (xr + 8)
     end_y = (y0 + h * 0.12) if close_bot_x is not None else (y0 + h * bot_open)
     cubics = [
@@ -362,13 +395,14 @@ def _c_curve(pen, x0, x1, y0, y1, w_spine=84, w_arch=48, top_open=0.22, bot_open
         samples_per_seg=10,
     )
     # Seamlessly integrated top-right vertical serif spur
+    sp = 8 if style.bold else 0
     pb = PathBuilder(pen)
-    pb.move(xr - 24, y1 - h * (top_open + 0.05))
+    pb.move(xr - 24 - sp, y1 - h * (top_open + 0.05))
     pb.line(xr + 14, y1 - h * (top_open + 0.05))
     pb.line(xr + 16, y1 - 10)
-    pb.line(xr - 14, y1 - 10)
-    pb.qcurve((xr - 24, y1 - h * 0.10), (xr - 54, y1 - h * 0.05))
-    pb.line(xr - 30, y1 - h * 0.18)
+    pb.line(xr - 14 - sp, y1 - 10)
+    pb.qcurve((xr - 24 - sp, y1 - h * 0.10), (xr - 54 - sp, y1 - h * 0.05))
+    pb.line(xr - 30 - sp, y1 - h * 0.18)
     pb.close(clockwise=True)
 
 
@@ -377,13 +411,18 @@ def _c_curve(pen, x0, x1, y0, y1, w_spine=84, w_arch=48, top_open=0.22, bot_open
 # =====================================================================
 
 def build_uppercase():
+    style = current_style()
     g = {}
 
     # A (crisp chiseled apex, thin left / thick right diagonals, classic serifs)
     p = recording()
-    polygon(p, [(64, 0), (122, 0), (306, 712), (274, 712)], clockwise=True)
-    polygon(p, [(274, 712), (322, 712), (530, 0), (444, 0)], clockwise=True)
-    rectangle(p, 144, 206, 436, 254)
+    if style.bold:
+        polygon(p, [(56, 0), (134, 0), (310, 712), (266, 712)], clockwise=True)
+        polygon(p, [(266, 712), (332, 712), (540, 0), (424, 0)], clockwise=True)
+    else:
+        polygon(p, [(64, 0), (122, 0), (306, 712), (274, 712)], clockwise=True)
+        polygon(p, [(274, 712), (322, 712), (530, 0), (444, 0)], clockwise=True)
+    h_rect(p, 144, 206, 436, 254)
     horiz_serif(p, 96, 0, 66, 90, h=SERIF_H, up=True)
     horiz_serif(p, 486, 0, 84, 74, h=SERIF_H, up=True)
     g["A"] = p
@@ -430,7 +469,7 @@ def build_uppercase():
     p = recording()
     serif_stem(p, 134, 0, CAP, width=STEM_U, top_l=72, top_r=66, bot_l=72, bot_r=66)
     serif_stem(p, 466, 0, CAP, width=STEM_U, top_l=66, top_r=72, bot_l=66, bot_r=72)
-    rectangle(p, 134, 348, 466, 396)
+    h_rect(p, 134, 348, 466, 396)
     g["H"] = p
 
     # I
@@ -468,15 +507,22 @@ def build_uppercase():
     p = recording()
     serif_stem(p, 100, 0, CAP, width=64, top_l=54, bot_l=54, bot_r=58)
     serif_stem(p, 500, 0, CAP, width=82, top_r=54, bot_l=58, bot_r=54)
-    polygon(p, [(68, CAP), (146, CAP), (316, 12), (280, 12)], clockwise=True)
-    polygon(p, [(280, 12), (314, 12), (532, CAP), (476, CAP)], clockwise=True)
+    if style.bold:
+        polygon(p, [(60, CAP), (160, CAP), (322, 12), (274, 12)], clockwise=True)
+        polygon(p, [(274, 12), (318, 12), (540, CAP), (464, CAP)], clockwise=True)
+    else:
+        polygon(p, [(68, CAP), (146, CAP), (316, 12), (280, 12)], clockwise=True)
+        polygon(p, [(280, 12), (314, 12), (532, CAP), (476, CAP)], clockwise=True)
     g["M"] = p
 
     # N (diagonal flush into both stems!)
     p = recording()
     serif_stem(p, 128, 0, CAP, width=62, top_l=64, bot_l=64, bot_r=68)
     serif_stem(p, 472, 0, CAP, width=64, top_l=66, top_r=64)
-    polygon(p, [(97, CAP), (176, CAP), (504, 0), (434, 0)], clockwise=True)
+    if style.bold:
+        polygon(p, [(88, CAP), (194, CAP), (512, 0), (416, 0)], clockwise=True)
+    else:
+        polygon(p, [(97, CAP), (176, CAP), (504, 0), (434, 0)], clockwise=True)
     g["N"] = p
 
     # O
@@ -539,18 +585,28 @@ def build_uppercase():
 
     # V (crisp sharp vertex!)
     p = recording()
-    polygon(p, [(56, CAP), (144, CAP), (318, -10), (282, -10)], clockwise=True)
-    polygon(p, [(282, -10), (314, -10), (534, CAP), (476, CAP)], clockwise=True)
+    if style.bold:
+        polygon(p, [(46, CAP), (160, CAP), (324, -10), (274, -10)], clockwise=True)
+        polygon(p, [(274, -10), (320, -10), (544, CAP), (464, CAP)], clockwise=True)
+    else:
+        polygon(p, [(56, CAP), (144, CAP), (318, -10), (282, -10)], clockwise=True)
+        polygon(p, [(282, -10), (314, -10), (534, CAP), (476, CAP)], clockwise=True)
     horiz_serif(p, 100, CAP, 64, 80, h=SERIF_H, up=False)
     horiz_serif(p, 504, CAP, 74, 62, h=SERIF_H, up=False)
     g["V"] = p
 
     # W (crisp 4-diagonal Sun 12x22 serif W, clean apices!)
     p = recording()
-    polygon(p, [(38, CAP), (110, CAP), (206, -8), (170, -8)], clockwise=True)
-    polygon(p, [(170, -8), (204, -8), (320, CAP), (280, CAP)], clockwise=True)
-    polygon(p, [(274, CAP), (338, CAP), (432, -8), (396, -8)], clockwise=True)
-    polygon(p, [(396, -8), (428, -8), (560, CAP), (510, CAP)], clockwise=True)
+    if style.bold:
+        polygon(p, [(32, CAP), (124, CAP), (212, -8), (162, -8)], clockwise=True)
+        polygon(p, [(162, -8), (210, -8), (326, CAP), (272, CAP)], clockwise=True)
+        polygon(p, [(266, CAP), (348, CAP), (438, -8), (388, -8)], clockwise=True)
+        polygon(p, [(388, -8), (434, -8), (566, CAP), (502, CAP)], clockwise=True)
+    else:
+        polygon(p, [(38, CAP), (110, CAP), (206, -8), (170, -8)], clockwise=True)
+        polygon(p, [(170, -8), (204, -8), (320, CAP), (280, CAP)], clockwise=True)
+        polygon(p, [(274, CAP), (338, CAP), (432, -8), (396, -8)], clockwise=True)
+        polygon(p, [(396, -8), (428, -8), (560, CAP), (510, CAP)], clockwise=True)
     horiz_serif(p, 74, CAP, 48, 56, h=SERIF_H, up=False)
     horiz_serif(p, 304, CAP, 48, 48, h=SERIF_H, up=False)
     horiz_serif(p, 534, CAP, 54, 46, h=SERIF_H, up=False)
@@ -590,6 +646,7 @@ def build_uppercase():
 # =====================================================================
 
 def build_digits():
+    style = current_style()
     g = {}
 
     # 0 (slender oval + refined center dot)
@@ -601,15 +658,17 @@ def build_digits():
     # 1 (classic Sun 12x22 gently-curved angled beak + bilateral bottom serif)
     p = recording()
     serif_stem(p, 314, 0, CAP, width=84, bot_l=138, bot_r=132)
+    xr1 = 372 if style.bold else 356
+    xl1 = 256 if style.bold else 272
     pb = PathBuilder(p)
     pb.move(314, CAP)
-    pb.line(356, CAP)
-    pb.line(356, 540)
-    pb.line(272, 540)
-    pb.line(272, 624)
-    pb.qcurve((218, 594), (160, 548))
-    pb.line(142, 580)
-    pb.qcurve((222, 634), (288, CAP))
+    pb.line(xr1, CAP)
+    pb.line(xr1, 540)
+    pb.line(xl1, 540)
+    pb.line(xl1, 616 if style.bold else 624)
+    pb.qcurve((210 if style.bold else 218, 588 if style.bold else 594), (154 if style.bold else 160, 542 if style.bold else 548))
+    pb.line(136 if style.bold else 142, 584 if style.bold else 580)
+    pb.qcurve((218 if style.bold else 222, 636 if style.bold else 634), (284 if style.bold else 288, CAP))
     pb.close(clockwise=True)
     g["1"] = p
 
@@ -646,14 +705,20 @@ def build_digits():
     # 4 (sharp chiseled top apex meeting right stem cleanly!)
     p = recording()
     serif_stem(p, 394, 0, CAP, width=82, bot_l=82, bot_r=82)
-    polygon(p, [(353, CAP), (402, CAP), (148, 210), (92, 210)], clockwise=True)
-    rectangle(p, 92, 190, 514, 240)
+    if style.bold:
+        polygon(p, [(338, CAP), (404, CAP), (162, 210), (88, 210)], clockwise=True)
+    else:
+        polygon(p, [(353, CAP), (402, CAP), (148, 210), (92, 210)], clockwise=True)
+    h_rect(p, 92, 190, 514, 240)
     g["4"] = p
 
     # 5 (flush top-left neck + blended bottom ball terminal!)
     p = recording()
-    rectangle(p, 144, CAP - 52, 476, CAP)
-    polygon(p, [(144, CAP), (194, CAP), (174, 398), (128, 398)], clockwise=True)
+    h_rect(p, 144, CAP - 52, 476, CAP, anchor="top")
+    if style.bold:
+        polygon(p, [(144, CAP), (210, CAP), (186, 398), (124, 398)], clockwise=True)
+    else:
+        polygon(p, [(144, CAP), (194, CAP), (174, 398), (128, 398)], clockwise=True)
     cubics = [
         ((148, 410), (198, 456), (256, 466), (316, 466)),
         ((316, 466), (420, 466), (474, 386), (474, 246)),
@@ -713,6 +778,7 @@ def build_digits():
 # =====================================================================
 
 def build_lowercase():
+    style = current_style()
     g = {}
 
     # a (classic Sun 12x22 double-story a, blended teardrop terminal, balanced open counter!)
@@ -759,8 +825,9 @@ def build_lowercase():
         ((314, 10), (404, 10), (464, 44), (502, 106)),
     ]
     calligraphic_stroke(p, cubics, rx=41, ry=23, samples_per_seg=10)
-    # Crossbar flush with exact outer edge 482 + 41 = 523!
-    rectangle(p, 116, 258, 523, 302)
+    # Crossbar flush with exact outer edge (482 + rx_eff)!
+    e_right = 482 + (41 * style.stroke_rx_scale if style.bold else 41)
+    h_rect(p, 116, 258, e_right, 302)
     g["e"] = p
 
     # f (graceful top arch + refined ball terminal + wider Sun 12x22 crossbar + baseline serif)
@@ -772,7 +839,7 @@ def build_lowercase():
     ]
     calligraphic_stroke(p, cubics, rx=40, ry=24, width_fn=lambda s: 1.0 - 0.22 * s)
     ellipse(p, 474, 678, 34, 34)
-    rectangle(p, 108, 454, 482, 498)
+    h_rect(p, 108, 454, 482, 498)
     g["f"] = p
 
     # g (Iconic Sun 12x22 double-story g — generous proportions matching Sun 12x22!)
@@ -878,15 +945,17 @@ def build_lowercase():
 
     # t (generous Sun 12x22 crossbar & foot span ~98..500 so words knit cleanly!)
     p = recording()
+    t_half = 52 if style.bold else 39
+    t_cx = 257
     pb = PathBuilder(p)
-    pb.move(286, 650)
-    pb.line(296, 650)
-    pb.line(296, 120)
-    pb.line(218, 120)
-    pb.line(218, 514)
-    pb.qcurve((240, 560), (286, 650))
+    pb.move(t_cx + t_half - 10, 650)
+    pb.line(t_cx + t_half, 650)
+    pb.line(t_cx + t_half, 120)
+    pb.line(t_cx - t_half, 120)
+    pb.line(t_cx - t_half, 514)
+    pb.qcurve((t_cx - t_half + 22, 560), (t_cx + t_half - 10, 650))
     pb.close(clockwise=True)
-    rectangle(p, 98, 454, 496, 498)
+    h_rect(p, 98, 454, 496, 498)
     cubics = [
         ((257, 140), (257, 44), (304, 12), (382, 12)),
         ((382, 12), (434, 12), (470, 30), (492, 62)),
@@ -904,18 +973,28 @@ def build_lowercase():
 
     # v (richer Sun 12x22 stance 50..550!)
     p = recording()
-    polygon(p, [(68, XH), (148, XH), (316, -10), (284, -10)], clockwise=True)
-    polygon(p, [(284, -10), (314, -10), (522, XH), (466, XH)], clockwise=True)
+    if style.bold:
+        polygon(p, [(58, XH), (162, XH), (322, -10), (276, -10)], clockwise=True)
+        polygon(p, [(276, -10), (318, -10), (532, XH), (456, XH)], clockwise=True)
+    else:
+        polygon(p, [(68, XH), (148, XH), (316, -10), (284, -10)], clockwise=True)
+        polygon(p, [(284, -10), (314, -10), (522, XH), (466, XH)], clockwise=True)
     horiz_serif(p, 108, XH, 58, 72, h=40, up=False)
     horiz_serif(p, 492, XH, 68, 58, h=40, up=False)
     g["v"] = p
 
     # w (richer Sun 12x22 stance 30..570!)
     p = recording()
-    polygon(p, [(44, XH), (114, XH), (206, -8), (170, -8)], clockwise=True)
-    polygon(p, [(170, -8), (204, -8), (320, 486), (280, 486)], clockwise=True)
-    polygon(p, [(276, 486), (336, 486), (428, -8), (392, -8)], clockwise=True)
-    polygon(p, [(392, -8), (426, -8), (554, XH), (504, XH)], clockwise=True)
+    if style.bold:
+        polygon(p, [(38, XH), (126, XH), (212, -8), (164, -8)], clockwise=True)
+        polygon(p, [(164, -8), (210, -8), (326, 486), (272, 486)], clockwise=True)
+        polygon(p, [(268, 486), (344, 486), (434, -8), (386, -8)], clockwise=True)
+        polygon(p, [(386, -8), (432, -8), (562, XH), (496, XH)], clockwise=True)
+    else:
+        polygon(p, [(44, XH), (114, XH), (206, -8), (170, -8)], clockwise=True)
+        polygon(p, [(170, -8), (204, -8), (320, 486), (280, 486)], clockwise=True)
+        polygon(p, [(276, 486), (336, 486), (428, -8), (392, -8)], clockwise=True)
+        polygon(p, [(392, -8), (426, -8), (554, XH), (504, XH)], clockwise=True)
     horiz_serif(p, 80, XH, 48, 56, h=40, up=False)
     horiz_serif(p, 528, XH, 54, 48, h=40, up=False)
     g["w"] = p
@@ -932,7 +1011,10 @@ def build_lowercase():
 
     # y (ONE continuous graceful right-diagonal-to-hook curve — richer stance!)
     p = recording()
-    polygon(p, [(68, XH), (148, XH), (318, 4), (274, 4)], clockwise=True)
+    if style.bold:
+        polygon(p, [(58, XH), (162, XH), (326, 4), (266, 4)], clockwise=True)
+    else:
+        polygon(p, [(68, XH), (148, XH), (318, 4), (274, 4)], clockwise=True)
     cubics = [
         ((490, XH), (422, 336), (348, 152), (288, -4)),
         ((288, -4), (240, -134), (206, -210), (148, -196)),
@@ -958,6 +1040,7 @@ def build_lowercase():
 # =====================================================================
 
 def build_special_core_latin(base_glyphs):
+    style = current_style()
     g = {}
 
     # Dotless i & j (U+0131, U+0237)
@@ -1022,13 +1105,17 @@ def build_special_core_latin(base_glyphs):
         ((426, 10), (484, 10), (518, 44), (542, 102)),
     ]
     calligraphic_stroke(p, cubics_e, rx=34, ry=22, samples_per_seg=10)
-    rectangle(p, 306, 258, 554, 302)
+    ae_right = 520 + (34 * style.stroke_rx_scale if style.bold else 34)
+    h_rect(p, 306, 258, ae_right, 302)
     g["\u00e6"] = p
 
     # Norwegian/Danish Æ (U+00C6)
     p = recording()
-    polygon(p, [(50, 0), (106, 0), (312, CAP), (256, CAP)], clockwise=True)
-    rectangle(p, 118, 206, 314, 252)
+    if style.bold:
+        polygon(p, [(42, 0), (114, 0), (320, CAP), (246, CAP)], clockwise=True)
+    else:
+        polygon(p, [(50, 0), (106, 0), (312, CAP), (256, CAP)], clockwise=True)
+    h_rect(p, 118, 206, 314, 252)
     horiz_serif(p, 84, 0, 52, 68, h=SERIF_H, up=True)
     serif_stem(p, 314, 0, CAP, width=72, top_l=68, bot_l=56)
     serif_bar(p, 314, 544, CAP - 24, thick=48, right_down=96, tip_w=34)
@@ -1046,7 +1133,8 @@ def build_special_core_latin(base_glyphs):
         ((428, 10), (486, 10), (520, 44), (544, 102)),
     ]
     calligraphic_stroke(p, cubics_e, rx=34, ry=22, samples_per_seg=10)
-    rectangle(p, 306, 258, 556, 302)
+    oe_right = 522 + (34 * style.stroke_rx_scale if style.bold else 34)
+    h_rect(p, 306, 258, oe_right, 302)
     g["\u0153"] = p
 
     # French Œ (U+0152)
@@ -1106,7 +1194,7 @@ def build_special_core_latin(base_glyphs):
     # Icelandic/Faroese eth ð & Eth Ð
     p = recording()
     base_glyphs["D"].replay(p)
-    rectangle(p, 48, 344, 296, 392)
+    h_rect(p, 48, 344, 296, 392)
     g["\u00d0"] = p
 
     p = recording()
@@ -1158,7 +1246,7 @@ def build_special_core_latin(base_glyphs):
     ]
     calligraphic_stroke(p, cubics, rx=40, ry=24, width_fn=lambda s: 1.0 - 0.22 * s)
     ellipse(p, 478, 678, 34, 34)
-    rectangle(p, 118, 454, 282, 498)
+    h_rect(p, 118, 454, 282, 498)
     g["\u017f"] = p
 
     # Florin / script f ƒ
@@ -1172,7 +1260,7 @@ def build_special_core_latin(base_glyphs):
     calligraphic_stroke(p, cubics, rx=39, ry=24, samples_per_seg=10)
     ellipse(p, 454, 676, 36, 36)
     ellipse(p, 130, -176, 36, 36)
-    rectangle(p, 144, 454, 446, 498)
+    h_rect(p, 144, 454, 446, 498)
     g["\u0192"] = p
 
     # Polish Ł / ł
@@ -1189,32 +1277,39 @@ def build_special_core_latin(base_glyphs):
     # Vietnamese / Croatian Đ / đ
     p = recording()
     base_glyphs["D"].replay(p)
-    rectangle(p, 48, 344, 296, 392)
+    h_rect(p, 48, 344, 296, 392)
     g["\u0110"] = p
 
     p = recording()
     base_glyphs["d"].replay(p)
-    rectangle(p, 326, 566, 548, 612)
+    h_rect(p, 326, 566, 548, 612)
     g["\u0111"] = p
 
     # Maltese Ħ / ħ
     p = recording()
     base_glyphs["H"].replay(p)
-    rectangle(p, 62, 548, 538, 594)
+    h_rect(p, 62, 548, 538, 594)
     g["\u0126"] = p
 
     p = recording()
     base_glyphs["h"].replay(p)
-    rectangle(p, 58, 574, 344, 620)
+    h_rect(p, 58, 574, 344, 620)
     g["\u0127"] = p
 
     return g
 
 
 def build_all_latin():
+    style = current_style()
     glyphs = {}
     glyphs.update(build_uppercase())
     glyphs.update(build_digits())
-    glyphs.update(build_lowercase())
-    glyphs.update(build_special_core_latin(glyphs))
+    if style.italic:
+        from glyphs_italic import build_italic_lowercase, build_italic_special_core
+        glyphs.update(build_italic_lowercase())
+        glyphs.update(build_special_core_latin(glyphs))
+        glyphs.update(build_italic_special_core(glyphs))
+    else:
+        glyphs.update(build_lowercase())
+        glyphs.update(build_special_core_latin(glyphs))
     return glyphs

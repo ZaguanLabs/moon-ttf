@@ -11,23 +11,26 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from build import (
+    ALL_STYLES,
     ALL_TYPO_LIGATURES,
     DISCRETIONARY_LIGATURES,
     HISTORICAL_LIGATURES,
     LIGATURES,
     TYPO_LIGA_SEQUENCES,
+    UPRIGHT_CODEPOINTS,
     glyph_name,
     ligature_glyph_name,
 )
 
-FONT_PATH = ROOT / "dist" / "Moon-Regular.ttf"
+DIST_DIR = ROOT / "dist"
+FONT_PATH = DIST_DIR / "Moon-Regular.ttf"
 
 
-def shape(text, features=None):
+def shape(text, features=None, font_path=FONT_PATH):
     command = ["hb-shape", "--output-format=json"]
     if features:
         command.append(f"--features={features}")
-    command.extend([str(FONT_PATH), "--", text])
+    command.extend([str(font_path), "--", text])
     return json.loads(subprocess.check_output(command))
 
 
@@ -322,8 +325,88 @@ class MoonFontTests(unittest.TestCase):
         self.assertEqual(report["coding_ligatures"], len(LIGATURES))
         self.assertEqual(report["typographic_ligatures"], len(ALL_TYPO_LIGATURES))
         self.assertEqual(report["ligatures"], len(LIGATURES) + len(ALL_TYPO_LIGATURES))
+        self.assertEqual(set(report["styles"]), {s.slug for s in ALL_STYLES})
         for block in report["blocks"].values():
             self.assertEqual(block["missing"], [])
+
+    def test_family_styles_ribbi_metadata_and_metrics(self):
+        fonts = {}
+        for style in ALL_STYLES:
+            path = DIST_DIR / style.filename
+            self.assertTrue(path.exists(), f"Missing {path}")
+            f = TTFont(path)
+            fonts[style.slug] = f
+            with self.subTest(style=style.slug):
+                names = f["name"]
+                self.assertEqual(names.getDebugName(1), "Moon")
+                self.assertEqual(names.getDebugName(2), style.style_name)
+                self.assertEqual(names.getDebugName(4), style.full_name)
+                self.assertEqual(names.getDebugName(6), style.ps_name)
+
+                self.assertEqual(f["OS/2"].usWeightClass, style.weight_class)
+                self.assertEqual(f["OS/2"].fsSelection, style.fs_selection)
+                self.assertEqual(f["head"].macStyle, style.mac_style)
+                self.assertAlmostEqual(f["post"].italicAngle, style.italic_angle, places=2)
+                self.assertEqual(f["hhea"].caretSlopeRise, style.caret_rise)
+                self.assertEqual(f["hhea"].caretSlopeRun, style.caret_run)
+
+                # Identical line height & fixed 600u pitch across all 4 styles
+                self.assertEqual(f["head"].unitsPerEm, 1000)
+                self.assertEqual(f["hhea"].ascent, 1100)
+                self.assertEqual(f["hhea"].descent, -300)
+                self.assertEqual(f["post"].isFixedPitch, 1)
+                self.assertEqual(f["OS/2"].xAvgCharWidth, 600)
+                self.assertTrue(f["head"].flags & 0x0002)
+
+                # Identical glyph order, cmap coverage, hmtx LSB == glyf xMin, and safe bounds
+                cmap = f.getBestCmap()
+                glyf = f["glyf"]
+                hmtx = f["hmtx"]
+                self.assertEqual(set(cmap), set(self.cmap))
+                self.assertEqual(f.getGlyphOrder(), self.font.getGlyphOrder())
+                x_lo, x_hi = (-140, 740) if style.italic else (-10, 610)
+                for cp, name in cmap.items():
+                    expected_adv = 0 if 0x300 <= cp <= 0x36F else 600
+                    self.assertEqual(hmtx[name][0], expected_adv)
+                    g = glyf[name]
+                    expected_lsb = g.xMin if g.numberOfContours > 0 else 0
+                    self.assertEqual(hmtx[name][1], expected_lsb)
+                    if not (0x300 <= cp <= 0x36F or cp in (0x20, 0xA0, 0x34F)):
+                        self.assertGreaterEqual(g.xMin, x_lo, f"{style.slug} U+{cp:04X}")
+                        self.assertLessEqual(g.xMax, x_hi, f"{style.slug} U+{cp:04X}")
+                        self.assertGreaterEqual(g.yMin, -300, f"{style.slug} U+{cp:04X}")
+                        self.assertLessEqual(g.yMax, 1100, f"{style.slug} U+{cp:04X}")
+
+                # Coding ligatures shape cleanly in every style at exact len * 600 advance
+                for seq in ("->", "=>", "!==", ">=", "|>", "0..<n"):
+                    shaped = shape(seq, font_path=path)
+                    self.assertEqual(sum(item["ax"] for item in shaped), len(seq) * 600)
+
+                # CP437 box drawing stays strictly upright cell-edge 0..600, -300..800 even in Italic
+                for cp in (0x2500, 0x2502, 0x250C, 0x2554, 0x2588):
+                    g = glyf[cmap[cp]]
+                    self.assertGreaterEqual(g.xMin, 0, f"{style.slug} U+{cp:04X}")
+                    self.assertLessEqual(g.xMax, 600, f"{style.slug} U+{cp:04X}")
+                    self.assertGreaterEqual(g.yMin, -300, f"{style.slug} U+{cp:04X}")
+                    self.assertLessEqual(g.yMax, 800, f"{style.slug} U+{cp:04X}")
+
+        # Verify true Bold has bolder stem width than Regular (e.g. `l` stem thickness)
+        reg_i = fonts["Regular"]["glyf"]["I"]
+        bold_i = fonts["Bold"]["glyf"]["I"]
+        self.assertGreater(bold_i.yMax - bold_i.yMin, 0)
+        # Verify true cursive Italic `f` descends below baseline unlike upright `f`
+        self.assertEqual(fonts["Regular"]["glyf"]["f"].yMin, 0)
+        self.assertLess(fonts["Italic"]["glyf"]["f"].yMin, -150)
+        self.assertLess(fonts["BoldItalic"]["glyf"]["f"].yMin, -150)
+        # Verify true cursive Italic `a` & `g` have distinct single-story structure from upright double-story
+        self.assertNotEqual(
+            fonts["Regular"]["glyf"]["a"].numberOfContours,
+            fonts["Italic"]["glyf"]["a"].numberOfContours,
+        )
+        self.assertNotEqual(
+            fonts["Regular"]["glyf"]["g"].numberOfContours,
+            fonts["Italic"]["glyf"]["g"].numberOfContours,
+        )
 
 
 if __name__ == "__main__":

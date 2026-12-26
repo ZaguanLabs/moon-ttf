@@ -17,8 +17,10 @@ from drawing import (
     XH,
     calligraphic_stroke,
     chevron,
+    current_style,
     diagonal_bar,
     ellipse,
+    h_rect,
     horiz_serif,
     merged,
     modulated_ring,
@@ -32,6 +34,7 @@ from drawing import (
     serif_stem,
     superellipse,
     transformed,
+    v_rect,
     vertical_terminal,
 )
 
@@ -46,6 +49,7 @@ def _comma_shape(pen, cx, cy, r=54, tail_dx=-94, tail_dy=-196):
 
 
 def build_ascii_punctuation(latin_glyphs):
+    style = current_style()
     g = {}
 
     # Space (empty)
@@ -53,23 +57,27 @@ def build_ascii_punctuation(latin_glyphs):
 
     # !
     p = recording()
+    top_hw = 54 if style.bold else 42
+    bot_hw = 34 if style.bold else 26
     pb = PathBuilder(p)
-    pb.move(258, 720)
-    pb.line(342, 720)
-    pb.line(326, 200)
-    pb.line(274, 200)
+    pb.move(300 - top_hw, 720)
+    pb.line(300 + top_hw, 720)
+    pb.line(300 + bot_hw, 200)
+    pb.line(300 - bot_hw, 200)
     pb.close(clockwise=True)
     ellipse(p, 300, 58, 56, 56)
     g["!"] = p
 
     # "
     p = recording()
+    qt_top = 44 if style.bold else 34
+    qt_bot = 29 if style.bold else 22
     for cx in (202, 398):
         pb = PathBuilder(p)
-        pb.move(cx - 34, 720)
-        pb.line(cx + 34, 720)
-        pb.line(cx + 22, 474)
-        pb.line(cx - 22, 474)
+        pb.move(cx - qt_top, 720)
+        pb.line(cx + qt_top, 720)
+        pb.line(cx + qt_bot, 474)
+        pb.line(cx - qt_bot, 474)
         pb.close(clockwise=True)
     g['"'] = p
 
@@ -77,8 +85,8 @@ def build_ascii_punctuation(latin_glyphs):
     p = recording()
     diagonal_bar(p, 246, 686, 174, 14, 56)
     diagonal_bar(p, 426, 686, 354, 14, 56)
-    rectangle(p, 78, 434, 536, 488)
-    rectangle(p, 64, 212, 522, 266)
+    h_rect(p, 78, 434, 536, 488)
+    h_rect(p, 64, 212, 522, 266)
     g["#"] = p
 
     # $
@@ -86,7 +94,7 @@ def build_ascii_punctuation(latin_glyphs):
     # Clean S scaled gently between y=46..654 + full vertical stem
     s_scaled = transformed(latin_glyphs["S"], Transform(0.94, 0, 0, 0.84, 18, 56))
     s_scaled.replay(p)
-    rectangle(p, 276, -54, 324, 754)
+    v_rect(p, 276, -54, 324, 754)
     g["$"] = p
 
     # %
@@ -141,8 +149,8 @@ def build_ascii_punctuation(latin_glyphs):
         ang = pi / 2.0 + idx * (pi / 3.0)
         dx, dy = cos(ang), sin(ang)
         nx, ny = -dy, dx
-        w_in = 14.0
-        w_out = 36.0
+        w_in = 19.0 if style.bold else 14.0
+        w_out = 45.0 if style.bold else 36.0
         polygon(
             p,
             [
@@ -159,8 +167,8 @@ def build_ascii_punctuation(latin_glyphs):
 
     # +
     p = recording()
-    rectangle(p, 82, AXIS - 28, 518, AXIS + 28)
-    rectangle(p, 272, AXIS - 218, 328, AXIS + 218)
+    h_rect(p, 82, AXIS - 28, 518, AXIS + 28, scale=style.line_scale)
+    v_rect(p, 272, AXIS - 218, 328, AXIS + 218)
     g["+"] = p
 
     # ,
@@ -170,7 +178,7 @@ def build_ascii_punctuation(latin_glyphs):
 
     # -
     p = recording()
-    rectangle(p, 92, AXIS - 28, 508, AXIS + 28)
+    h_rect(p, 92, AXIS - 28, 508, AXIS + 28, scale=style.line_scale)
     g["-"] = p
 
     # .
@@ -202,8 +210,8 @@ def build_ascii_punctuation(latin_glyphs):
 
     # =
     p = recording()
-    rectangle(p, 82, AXIS + 66, 518, AXIS + 120)
-    rectangle(p, 82, AXIS - 120, 518, AXIS - 66)
+    h_rect(p, 82, AXIS + 66, 518, AXIS + 120, scale=style.line_scale)
+    h_rect(p, 82, AXIS - 120, 518, AXIS - 66, scale=style.line_scale)
     g["="] = p
 
     # >
@@ -239,9 +247,9 @@ def build_ascii_punctuation(latin_glyphs):
 
     # [
     p = recording()
-    rectangle(p, 202, -140, 266, 740)
-    rectangle(p, 202, 686, 424, 740)
-    rectangle(p, 202, -140, 424, -86)
+    v_rect(p, 202, -140, 266, 740, anchor="left")
+    h_rect(p, 202, 686, 424, 740, anchor="top")
+    h_rect(p, 202, -140, 424, -86, anchor="bottom")
     g["["] = p
 
     # \
@@ -257,7 +265,7 @@ def build_ascii_punctuation(latin_glyphs):
 
     # _ (full cell width so consecutive underscores form a crisp rule!)
     p = recording()
-    rectangle(p, 0, -172, 600, -118)
+    h_rect(p, 0, -172, 600, -118, scale=style.line_scale)
     g["_"] = p
 
     # ` (classic Sun 12x22 opening grave quote mirroring ')
@@ -283,7 +291,7 @@ def build_ascii_punctuation(latin_glyphs):
 
     # |
     p = recording()
-    rectangle(p, 271, -170, 329, 760)
+    v_rect(p, 271, -170, 329, 760)
     g["|"] = p
 
     # }
@@ -314,7 +322,7 @@ def build_latin1_punctuation(glyphs):
     # U+00A2 ¢ CENT SIGN
     p = recording()
     glyphs["c"].replay(p)
-    rectangle(p, 278, -96, 322, 600)
+    v_rect(p, 278, -96, 322, 600)
     g["\u00a2"] = p
 
     # U+00A3 £ POUND SIGN
@@ -326,7 +334,7 @@ def build_latin1_punctuation(glyphs):
     ]
     calligraphic_stroke(p, cubics, rx=40, ry=24, samples_per_seg=10)
     ellipse(p, 464, 582, 40, 40)
-    rectangle(p, 96, 336, 424, 384)
+    h_rect(p, 96, 336, 424, 384)
     serif_bar(p, 92, 514, 28, thick=52, right_up=86, tip_w=36)
     g["\u00a3"] = p
 
@@ -340,14 +348,14 @@ def build_latin1_punctuation(glyphs):
     # U+00A5 ¥ YEN SIGN
     p = recording()
     glyphs["Y"].replay(p)
-    rectangle(p, 114, 296, 486, 342)
-    rectangle(p, 114, 178, 486, 224)
+    h_rect(p, 114, 296, 486, 342)
+    h_rect(p, 114, 178, 486, 224)
     g["\u00a5"] = p
 
     # U+00A6 ¦ BROKEN BAR
     p = recording()
-    rectangle(p, 271, 356, 329, 750)
-    rectangle(p, 271, -160, 329, 244)
+    v_rect(p, 271, 356, 329, 750)
+    v_rect(p, 271, -160, 329, 244)
     g["\u00a6"] = p
 
     # U+00A7 § SECTION SIGN (classic double-S serif section sign!)
@@ -392,8 +400,8 @@ def build_latin1_punctuation(glyphs):
 
     # U+00AC ¬ NOT SIGN
     p = recording()
-    rectangle(p, 84, 346, 516, 400)
-    rectangle(p, 462, 176, 516, 400)
+    h_rect(p, 84, 346, 516, 400, anchor="top")
+    v_rect(p, 462, 176, 516, 400, anchor="right")
     g["\u00ac"] = p
 
     # U+00AD SOFT HYPHEN
@@ -412,9 +420,9 @@ def build_latin1_punctuation(glyphs):
 
     # U+00B1 ± PLUS-MINUS SIGN
     p = recording()
-    rectangle(p, 88, 368, 512, 422)
-    rectangle(p, 273, 182, 327, 608)
-    rectangle(p, 88, 62, 512, 116)
+    h_rect(p, 88, 368, 512, 422)
+    v_rect(p, 273, 182, 327, 608)
+    h_rect(p, 88, 62, 512, 116)
     g["\u00b1"] = p
 
     # U+00B2 ², U+00B3 ³, U+00B9 ¹
@@ -481,7 +489,7 @@ def build_latin1_punctuation(glyphs):
 
     # U+00F7 ÷ DIVISION SIGN
     p = recording()
-    rectangle(p, 88, AXIS - 27, 512, AXIS + 27)
+    h_rect(p, 88, AXIS - 27, 512, AXIS + 27)
     ellipse(p, 300, AXIS + 168, 56, 56)
     ellipse(p, 300, AXIS - 168, 56, 56)
     g["\u00f7"] = p

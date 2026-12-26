@@ -31,13 +31,16 @@ without changing advances.
 
 `make font` creates a project-local `uv` environment from `requirements.txt`, then runs
 `src/build.py`. The builder validates `reference/font_sun12x22.c`, constructs vector
-glyphs via `src/drawing.py`, `src/glyphs_latin.py`, `src/glyphs_punct.py`,
-`src/glyphs_cp437.py`, `src/glyphs_ligatures.py`, and `src/glyphs_typo_ligatures.py`,
-composes international Latin glyphs and calligraphic diacritics, and emits `ccmp`,
-`dlig`, `hlig`, `liga`, and `calt` features with fontTools.
-Outputs are `dist/Moon-Regular.ttf`, `dist/coverage.json`, and `dist/features.fea`.
+glyphs via `src/drawing.py`, `src/glyphs_latin.py`, `src/glyphs_italic.py`,
+`src/glyphs_punct.py`, `src/glyphs_cp437.py`, `src/glyphs_ligatures.py`, and
+`src/glyphs_typo_ligatures.py`, composes international Latin glyphs and calligraphic
+diacritics, and emits `ccmp`, `dlig`, `hlig`, `liga`, and `calt` features with fontTools
+for the full 4-style RIBBI family (`Regular`, `Bold`, `Italic`, `BoldItalic`).
+Outputs are `dist/Moon-Regular.ttf`, `dist/Moon-Bold.ttf`, `dist/Moon-Italic.ttf`,
+`dist/Moon-BoldItalic.ttf`, `dist/coverage.json`, and `dist/features.fea`.
 
-`make specimens` renders the PNG specimens headlessly with HarfBuzz and Pillow.
-`make test` runs 22 coverage, metrics, shaping, ligature, and legibility tests; `make verify`
-builds everything and adds `fc-validate`. Builds are deterministic. Installation is
-separate: copy the TTF to `~/.local/share/fonts` and run `fc-cache -f` on that directory.
+`make specimens` renders all 7 PNG specimens headlessly with HarfBuzz and Pillow.
+`make test` runs 23 family, coverage, metrics, `hmtx` LSB, shaping, ligature, and
+legibility tests; `make verify` builds everything and runs `fc-validate` on all 4 TTFs.
+Builds are deterministic. Installation is separate: copy `dist/Moon-*.ttf` to
+`~/.local/share/fonts` and run `fc-cache -f` on that directory.

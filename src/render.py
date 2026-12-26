@@ -6,7 +6,14 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
-FONT = ROOT / "dist" / "Moon-Regular.ttf"
+DIST = ROOT / "dist"
+FONT = DIST / "Moon-Regular.ttf"
+FONTS = {
+    "Regular": DIST / "Moon-Regular.ttf",
+    "Bold": DIST / "Moon-Bold.ttf",
+    "Italic": DIST / "Moon-Italic.ttf",
+    "BoldItalic": DIST / "Moon-BoldItalic.ttf",
+}
 OUTPUT = ROOT / "specimens"
 BACKGROUND = "11151b"
 FOREGROUND = "e6edf2"
@@ -16,7 +23,7 @@ LABEL_FONT = "/usr/share/fonts/TTF/dejavu/DejaVuSans.ttf"
 LABEL_MONO = "/usr/share/fonts/TTF/dejavu/DejaVuSansMono.ttf"
 
 
-def render_line(text, size=30, features=None):
+def render_line(text, size=30, features=None, font=None):
     command = [
         "hb-view",
         f"--font-size={size}",
@@ -26,7 +33,7 @@ def render_line(text, size=30, features=None):
     ]
     if features:
         command.append(f"--features={features}")
-    command.extend(["-o", "-", str(FONT), "--", text])
+    command.extend(["-o", "-", str(font or FONT), "--", text])
     result = subprocess.run(command, stdout=subprocess.PIPE, check=True)
     return Image.open(BytesIO(result.stdout)).convert("RGB")
 
@@ -41,8 +48,8 @@ class Specimen:
         font = ImageFont.truetype(LABEL_MONO if mono else LABEL_FONT, size)
         self.draw.text((x, y), text, font=font, fill=color)
 
-    def line(self, text, x, y, size=30, features=None, spacing=14):
-        line = render_line(text, size, features)
+    def line(self, text, x, y, size=30, features=None, spacing=14, font=None):
+        line = render_line(text, size, features, font=font)
         if x + line.width > self.width - 40:
             raise ValueError(f"Specimen line is too wide: {line.width}px: {text[:60]}")
         self.image.paste(line, (x, y))
@@ -221,7 +228,7 @@ def legibility_specimen():
     specimen.save("moon-legibility.png", y + 52)
 
 
-def _render_alpha_mask(text, size=25, features=None):
+def _render_alpha_mask(text, size=25, features=None, font=None):
     command = [
         "hb-view",
         f"--font-size={size}",
@@ -231,27 +238,49 @@ def _render_alpha_mask(text, size=25, features=None):
     ]
     if features:
         command.append(f"--features={features}")
-    command.extend(["-o", "-", str(FONT), "--", text])
+    command.extend(["-o", "-", str(font or FONT), "--", text])
     result = subprocess.run(command, stdout=subprocess.PIPE, check=True)
     return Image.open(BytesIO(result.stdout)).convert("L")
 
 
 def _paste_colored_line(canvas, x, y, spans, size=25, features=None):
-    text = "".join(chunk for chunk, _ in spans)
+    """Composite syntax-colored spans supporting mixed Regular/Bold/Italic/BoldItalic styles."""
+    norm = [
+        (sp[0], sp[1], sp[2] if len(sp) > 2 else "Regular")
+        for sp in spans
+    ]
+    text = "".join(chunk for chunk, _, _ in norm)
     if not text:
         return int(round(size * 1.4))
-    mask = _render_alpha_mask(text, size=size, features=features)
-    color_img = Image.new("RGB", mask.size, f"#{FOREGROUND}")
-    color_draw = ImageDraw.Draw(color_img)
-    cell_w = mask.width / float(len(text))
-    col = 0
-    for chunk, color in spans:
-        x0 = int(round(col * cell_w))
-        x1 = int(round((col + len(chunk)) * cell_w))
-        color_draw.rectangle([x0, 0, x1, mask.height], fill=color)
-        col += len(chunk)
-    canvas.paste(color_img, (x, y), mask)
-    return mask.height
+
+    style_order = []
+    for _, _, st_slug in norm:
+        if st_slug not in style_order:
+            style_order.append(st_slug)
+
+    line_h = int(round(size * 1.4))
+    for st_slug in style_order:
+        # Preserve exact column grid by spacing out chunks from other styles
+        masked_text = "".join(
+            chunk if s == st_slug else (" " * len(chunk))
+            for chunk, _, s in norm
+        )
+        mask = _render_alpha_mask(masked_text, size=size, features=features, font=FONTS[st_slug])
+        line_h = mask.height
+        color_img = Image.new("RGB", mask.size, f"#{FOREGROUND}")
+        color_draw = ImageDraw.Draw(color_img)
+        cell_w = mask.width / float(len(text))
+        col = 0
+        for chunk, color, s in norm:
+            x0 = int(round(col * cell_w))
+            x1 = int(round((col + len(chunk)) * cell_w))
+            if s == st_slug:
+                # Pad color strip slightly horizontally to cover italic overhang cleanly
+                pad = int(round(cell_w * 0.45)) if "Italic" in st_slug else 0
+                color_draw.rectangle([max(0, x0 - pad), 0, min(mask.width, x1 + pad), mask.height], fill=color)
+            col += len(chunk)
+        canvas.paste(color_img, (x, y), mask)
+    return line_h
 
 
 def _draw_window_frame(width, height, title, tabs=None, status_left="", status_right=""):
@@ -335,39 +364,41 @@ def _draw_window_frame(width, height, title, tabs=None, status_left="", status_r
 
 
 def code_in_action_specimen():
-    """Render a realistic syntax-highlighted editor showcase of Moon in action."""
+    """Render a syntax-highlighted editor showcase using Regular, Bold, Italic, and Bold Italic."""
     fg = "#e6edf2"
     kw = "#8ecae6"
     ty = "#f4c97a"
     st = "#95d5b2"
     op = "#c8a2f8"
     fn = "#7cc6fe"
-    cm = "#63778c"
+    cm = "#6d8399"
     nu = "#f29e74"
     ln = "#4a5c70"
 
+    R, B, I, BI = "Regular", "Bold", "Italic", "BoldItalic"
+
     code_lines = [
-        [("// Moon Regular · Sun 12x22 serif rhythm for modern editors", cm)],
-        [("struct ", kw), ("MoonConfig ", ty), ("{ ", fg), ("pitch", fg), (": ", op), ("u16", ty), (", ", fg), ("label", fg), (": ", op), ("&", op), ("'static ", kw), ("str", ty), (" }", fg)],
+        [("// Moon Family · Regular, ", cm, I), ("Bold", cm, BI), (", ", cm, I), ("Italic", cm, I), (" & ", cm, I), ("Bold Italic", cm, BI), (" in action", cm, I)],
+        [("struct ", kw, B), ("MoonConfig ", ty, B), ("{ ", fg, R), ("pitch", fg, R), (": ", op, R), ("u16", ty, R), (", ", fg, R), ("label", fg, R), (": ", op, R), ("&", op, R), ("'static ", kw, I), ("str", ty, R), (" }", fg, R)],
         [],
-        [("fn ", kw), ("evaluate", fn), ("(items", fg), (": ", op), ("&", op), ("[", fg), ("i64", ty), ("], limit", fg), (": ", op), ("usize", ty), (") ", fg), ("->", op), (" ", fg), ("Result", ty), ("<", op), ("Vec", ty), ("<", op), ("i64", ty), (">, ", fg), ("Error", ty), ("> {", fg)],
-        [("    ", fg), ("// Crisp identifiers: stig, still, story, const, first, filter", cm)],
-        [("    ", fg), ("let ", kw), ("nordic ", fg), ("= ", op), ('"Blåbærsyltetøy · Ålesund · niño · mañana"', st), (";", fg)],
-        [("    ", fg), ("let ", kw), ("mut ", kw), ("offset ", fg), ("= ", op), ("0", nu), ("; ", fg), ("// distinct 0/O and 1/l/I", cm)],
+        [("fn ", kw, B), ("evaluate", fn, B), ("(items", fg, R), (": ", op, R), ("&", op, R), ("[", fg, R), ("i64", ty, R), ("], limit", fg, R), (": ", op, R), ("usize", ty, R), (") ", fg, R), ("->", op, B), (" ", fg, R), ("Result", ty, B), ("<", op, R), ("Vec", ty, R), ("<", op, R), ("i64", ty, R), (">, ", fg, R), ("Error", ty, B), ("> {", fg, R)],
+        [("    ", fg, R), ("// Crisp identifiers: stig, still, story, const, first, filter", cm, I)],
+        [("    ", fg, R), ("let ", kw, B), ("nordic ", fg, R), ("= ", op, R), ('"Blåbærsyltetøy · Ålesund · niño · mañana"', st, R), (";", fg, R)],
+        [("    ", fg, R), ("let ", kw, B), ("mut ", kw, BI), ("offset ", fg, R), ("= ", op, R), ("0", nu, B), ("; ", fg, R), ("// distinct 0/O and 1/l/I", cm, I)],
         [],
-        [("    ", fg), ("let ", kw), ("filtered", fg), (": ", op), ("Vec", ty), ("<", op), ("_", ty), ("> ", fg), ("= ", op), ("items.", fg), ("iter", fn), ("()", fg)],
-        [("        .", fg), ("filter", fn), ("(|x| *x ", fg), (">=", op), (" ", fg), ("0 ", nu), ("&&", op), (" *x ", fg), ("!==", op), (" ", fg), ("42", nu), (")", fg)],
-        [("        .", fg), ("map", fn), ("(|x| (x ", fg), ("<<=", op), (" ", fg), ("1", nu), (") ", fg), ("|>", op), (" ", fg), ("normalize", fn), (" ", fg), ("|->", op), (" ", fg), ("clamp", fn), (")", fg)],
-        [("        .", fg), ("collect", fn), ("();", fg)],
+        [("    ", fg, R), ("let ", kw, B), ("filtered", fg, R), (": ", op, R), ("Vec", ty, R), ("<", op, R), ("_", ty, R), ("> ", fg, R), ("= ", op, R), ("items.", fg, R), ("iter", fn, R), ("()", fg, R)],
+        [("        .", fg, R), ("filter", fn, R), ("(|x| *x ", fg, R), (">=", op, B), (" ", fg, R), ("0 ", nu, R), ("&&", op, B), (" *x ", fg, R), ("!==", op, B), (" ", fg, R), ("42", nu, R), (")", fg, R)],
+        [("        .", fg, R), ("map", fn, R), ("(|x| (x ", fg, R), ("<<=", op, B), (" ", fg, R), ("1", nu, R), (") ", fg, R), ("|>", op, B), (" ", fg, R), ("normalize", fn, I), (" ", fg, R), ("|->", op, B), (" ", fg, R), ("clamp", fn, I), (")", fg, R)],
+        [("        .", fg, R), ("collect", fn, R), ("();", fg, R)],
         [],
-        [("    ", fg), ("for ", kw), ("idx ", fg), ("in ", kw), ("0", nu), ("..<", op), ("limit {", fg)],
-        [("        offset ", fg), ("??=", op), (" ", fg), ("1", nu), (";", fg)],
-        [("        ", fg), ("if ", kw), ("nordic ", fg), ("=~", op), (" ", fg), ("/Ålesund/", st), (" ", fg), ("&&", op), (" nordic ", fg), ("!~", op), (" ", fg), ("/error/", st), (" {", fg)],
-        [("            ch ", fg), ("<-", op), (" ", fg), ("[|", op), (" idx ", fg), ("==>", op), (" filtered[idx] ", fg), ("|]", op), (";", fg)],
-        [("        }", fg)],
-        [("    }", fg)],
-        [("    ", fg), ("Ok", ty), ("(filtered) ", fg), ("/* disable calt/liga for literal operators */", cm)],
-        [("}", fg)],
+        [("    ", fg, R), ("for ", kw, B), ("idx ", fg, I), ("in ", kw, B), ("0", nu, R), ("..<", op, B), ("limit {", fg, R)],
+        [("        offset ", fg, R), ("??=", op, B), (" ", fg, R), ("1", nu, R), (";", fg, R)],
+        [("        ", fg, R), ("if ", kw, B), ("nordic ", fg, R), ("=~", op, B), (" ", fg, R), ("/Ålesund/", st, I), (" ", fg, R), ("&&", op, B), (" nordic ", fg, R), ("!~", op, B), (" ", fg, R), ("/error/", st, I), (" {", fg, R)],
+        [("            ch ", fg, R), ("<-", op, B), (" ", fg, R), ("[|", op, B), (" idx ", fg, I), ("==>", op, B), (" filtered[idx] ", fg, R), ("|]", op, B), (";", fg, R)],
+        [("        }", fg, R)],
+        [("    }", fg, R)],
+        [("    ", fg, R), ("Ok", ty, B), ("(filtered) ", fg, R), ("/* disable calt/liga for literal operators */", cm, I)],
+        [("}", fg, R)],
     ]
 
     size = 25
@@ -379,7 +410,7 @@ def code_in_action_specimen():
         height,
         title="ZaguanLabs/moon-ttf",
         tabs=[("pipeline.rs", True), ("ligatures.ts", False), ("README.md", False)],
-        status_left="Moon Regular · 25px · 600u fixed pitch · calt + liga",
+        status_left="Moon Family · Regular / Bold / Italic / Bold Italic · 600u pitch",
         status_right="UTF-8 · Rust · 106 coding ligatures",
     )
 
@@ -572,8 +603,50 @@ def terminal_in_action_specimen():
     img.save(OUTPUT / "moon-in-action-terminal.png")
 
 
+def family_specimen():
+    """Render a complete 4-style RIBBI family specimen (Regular, Bold, Italic, Bold Italic)."""
+    specimen = Specimen(width=1800, height=2200)
+    y = specimen.line("moon family", 64, 34, 82, spacing=0, font=FONTS["Regular"])
+    specimen.label("REGULAR · BOLD · TRUE CURSIVE ITALIC · BOLD ITALIC · STRICT 600-UNIT PITCH", 70, y + 6)
+    y += 58
+
+    blocks = [
+        ("REGULAR · WEIGHT 400 · UPRIGHT", FONTS["Regular"]),
+        ("BOLD · WEIGHT 700 · PARAMETRIC VERTICAL-CONTRAST BOLD", FONTS["Bold"]),
+        ("ITALIC · WEIGHT 400 · 10° TRUE CURSIVE SERIF (a f g k v w y z)", FONTS["Italic"]),
+        ("BOLD ITALIC · WEIGHT 700 · 10° CURSIVE SERIF BOLD", FONTS["BoldItalic"]),
+    ]
+    for title, ttf in blocks:
+        specimen.label(title, 64, y)
+        y += 30
+        for text in [
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZ  0123456789  æøåÆØÅ ñÑ ßẞ",
+            "abcdefghijklmnopqrstuvwxyz  stig still story const first filter window",
+            "<- -> => !== >= <= |> <| |-> ??= 0..<n [| a <<= 1 |]  // Blåbærsyltetøy",
+        ]:
+            y = specimen.line(text, 64, y, 27, spacing=6, font=ttf)
+        y += 22
+
+    specimen.label("EDITOR SIZE COMPARISON · 18 PX · IDENTICAL COLUMN ALIGNMENT", 64, y)
+    y += 32
+    sample = 'fn moon(stig: &str) -> Result<bool> { // Blåbærsyltetøy · a !== b && x >= 0 }'
+    for label, key in [("REGULAR", "Regular"), ("BOLD", "Bold"), ("ITALIC", "Italic"), ("BOLD ITALIC", "BoldItalic")]:
+        specimen.label(label, 64, y + 4, size=15, color=MUTED, mono=True)
+        specimen.line(sample, 210, y, 18, spacing=0, font=FONTS[key])
+        y += 34
+
+    specimen.label(
+        "ALL FOUR STYLES SHARE 1000 UPM · 600u ADVANCE · 1100/-300 VERTICAL METRICS · RIBBI LINKED",
+        64,
+        y + 18,
+        color=MUTED,
+    )
+    specimen.save("moon-family.png", y + 62)
+
+
 def main():
     main_specimen()
+    family_specimen()
     international_specimen()
     ligature_specimen()
     legibility_specimen()

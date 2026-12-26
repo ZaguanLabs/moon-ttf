@@ -1,6 +1,6 @@
 # Moon (`moon-ttf`)
 
-A monospaced serif coding font inspired by the Linux kernel's iconic **`sun12x22`** console font — crafted directly as smooth TrueType Bezier outlines with 106 coding ligatures, comprehensive international Latin coverage, and pixel-exact CP437 box drawing.
+A monospaced serif coding font family (**Regular**, **Bold**, **Italic**, and **Bold Italic**) inspired by the Linux kernel's iconic **`sun12x22`** console font — crafted directly as smooth TrueType Bezier outlines with true cursive serif italics, parametric bold contrast, 106 coding ligatures, comprehensive international Latin coverage, and pixel-exact CP437 box drawing.
 
 ![Moon in a code editor](specimens/moon-in-action-code.png)
 
@@ -9,6 +9,17 @@ A monospaced serif coding font inspired by the Linux kernel's iconic **`sun12x22
 Anyone who has spent long nights on a Linux virtual console knows **`sun12x22`** (`lib/fonts/font_sun12x22.c`) — the tall, crisp, classic Sun Microsystems workstation serif font that looks effortlessly legible even on a bare framebuffer.
 
 Bitmap fonts don't scale gracefully to modern HiDPI displays, editors, and terminals, and auto-tracing pixels ruins serifs and bowls. **Moon** is our scalable, late-night, dark-mode counterpart to **Sun**: it reflects Sun 12x22's tall proportions, sturdy bracketed serifs, classic double-story `a` and `g`, and CP437 character — rebuilt from scratch as smooth cubic-to-quadratic Bezier outlines. (Even its `.notdef` fallback glyph is a tiny crescent moon.)
+
+## The Full Family (Regular · Bold · Italic · Bold Italic)
+
+Moon ships as a properly RIBBI-linked 4-style TrueType family sharing identical vertical metrics (`1100 / -300`) and strict `600`-unit advances so mixing weights and styles on the same line never shifts columns or line height:
+
+- **Moon Regular (`400`)**: Sun 12x22 proportions, subtle ~1.65:1 vertical-dominant contrast, sturdy bracketed serifs, and double-story `a` / `g`.
+- **Moon Bold (`700`)**: Parametric vertical-dominant bold (~1.38x vertical stems, ~1.26x horizontals) that grows bowls inward to keep counters crisp at 14px–18px without breaking monospace pitch or CP437 cell edges.
+- **Moon Italic (`400`, `10°`)**: **True cursive serif italic** — not merely slanted Roman — featuring hand-crafted single-story cursive `a` and `g`, descending cursive `f` and `ſ`, fluid cursive `k`, `v`, `w`, `x`, `y`, `z`, angled calligraphic entry flags, upturned exit tails, matched slanted diacritics, and upright CP437 box drawing so terminal borders never skew.
+- **Moon Bold Italic (`700`, `10°`)**: Combines every cursive italic letterform with full parametric Bold weight.
+
+![Moon 4-style family specimen](specimens/moon-family.png)
 
 ## In Action
 
@@ -86,25 +97,25 @@ The generated [coverage report](dist/coverage.json) records the exact counts (11
 
 ## Installation
 
-Grab the ready-to-use font directly from [`dist/Moon-Regular.ttf`](dist/Moon-Regular.ttf):
+Grab all four ready-to-use font styles directly from [`dist/`](dist/) (`Moon-Regular.ttf`, `Moon-Bold.ttf`, `Moon-Italic.ttf`, `Moon-BoldItalic.ttf`):
 
 **Linux**
 
 ```sh
 mkdir -p ~/.local/share/fonts
-cp dist/Moon-Regular.ttf ~/.local/share/fonts/
+cp dist/Moon-*.ttf ~/.local/share/fonts/
 fc-cache -f ~/.local/share/fonts
 ```
 
 **macOS**
 
 ```sh
-cp dist/Moon-Regular.ttf ~/Library/Fonts/
+cp dist/Moon-*.ttf ~/Library/Fonts/
 ```
 
 **Windows**
 
-Right-click `dist/Moon-Regular.ttf` and choose **Install** (or **Install for all users**).
+Select all four `dist/Moon-*.ttf` files, right-click, and choose **Install** (or **Install for all users**).
 
 ## Build and Verify
 
@@ -119,26 +130,27 @@ make verify
 Individual targets:
 
 ```sh
-make font       # build dist/Moon-Regular.ttf, coverage.json, and features.fea
-make specimens  # render all six PNG specimens headlessly with HarfBuzz
-make test       # run 22 coverage, metrics, shaping, ligature, and legibility tests
+make font       # build all four dist/Moon-*.ttf styles, coverage.json, and features.fea
+make specimens  # render all seven PNG specimens headlessly with HarfBuzz
+make test       # run 23 family, coverage, metrics, shaping, ligature, and legibility tests
 ```
 
 Builds are deterministic: repeated builds from the same source produce identical TTF bytes.
 
 ## Repository Layout
 
-- `src/build.py` — Unicode composition, diacritics, OpenType features (`ccmp`, `dlig`, `hlig`, `liga`, `calt`), and TTF assembly.
-- `src/drawing.py` — Cubic Bezier path builder, bracketed serif primitives, and calligraphic elliptical-nib stroke engine.
-- `src/glyphs_latin.py` — Sun 12x22-inspired uppercase, lowercase, digits, and core European Latin glyphs.
+- `src/build.py` — 4-style RIBBI family builder, Unicode composition, diacritics, and OpenType features (`ccmp`, `dlig`, `hlig`, `liga`, `calt`).
+- `src/drawing.py` — Style engine (`Regular`, `Bold`, `Italic`, `BoldItalic`), cubic Bezier path builder, bracketed serif primitives, and calligraphic elliptical-nib stroke engine.
+- `src/glyphs_latin.py` — Sun 12x22-inspired uppercase, lowercase, digits, and core European Latin glyphs (Regular & Bold).
+- `src/glyphs_italic.py` — Hand-crafted true cursive serif italic lowercase (`a`–`z`, `ı`, `ȷ`, `ſ`, `æ`, `ŋ`, `ø`, `ł`, `đ`, `ħ`) for Italic & Bold Italic.
 - `src/glyphs_punct.py` — ASCII punctuation, operators, and Latin-1 currency, punctuation, and fractions.
-- `src/glyphs_cp437.py` — Exact cell-edge CP437 box drawing, blocks, shades, Greek, math, and terminal symbols.
+- `src/glyphs_cp437.py` — Exact cell-edge CP437 box drawing, blocks, shades, Greek, math, and terminal symbols (kept upright in Italic).
 - `src/glyphs_ligatures.py` — All 106 coding ligatures aligned to the operator axis.
 - `src/glyphs_typo_ligatures.py` — All 26 opt-in discretionary/historical ligatures plus `U+FB00..U+FB06`.
-- `src/render.py` — Headless HarfBuzz specimen and in-action screenshot renderer.
+- `src/render.py` — Headless HarfBuzz specimen and multi-style in-action screenshot renderer.
 - `reference/font_sun12x22.c` — Unmodified GPL-2.0 reference bitmap data from the Linux kernel.
-- `dist/Moon-Regular.ttf` — Ready-to-use TrueType font.
-- `tests/test_font.py` — Automated coverage, metrics, `hmtx` LSB, shaping, and ligature tests.
+- `dist/Moon-*.ttf` — Ready-to-use TrueType font family (`Regular`, `Bold`, `Italic`, `BoldItalic`).
+- `tests/test_font.py` — Automated RIBBI family, coverage, metrics, `hmtx` LSB, shaping, and ligature tests.
 
 ## License and Attribution
 

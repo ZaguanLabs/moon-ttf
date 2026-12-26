@@ -1,4 +1,5 @@
-from math import cos, hypot, pi, sin, sqrt
+from dataclasses import dataclass
+from math import cos, hypot, pi, sin, tan, radians
 
 from fontTools.misc.transform import Transform
 from fontTools.pens.recordingPen import RecordingPen
@@ -22,6 +23,138 @@ BAR_L = 46
 SERIF_H = 42
 BRACKET = 26
 SERIF_EXT = 76
+
+ITALIC_ANGLE_DEG = 10.0
+ITALIC_SLOPE = tan(radians(ITALIC_ANGLE_DEG))
+ITALIC_PIVOT_Y = 260.0
+
+
+@dataclass(frozen=True)
+class FontStyle:
+    slug: str
+    style_name: str
+    bold: bool = False
+    italic: bool = False
+    weight_class: int = 400
+    fs_selection: int = 0x40
+    mac_style: int = 0
+    italic_angle: float = 0.0
+    slant_slope: float = 0.0
+    caret_rise: int = 1
+    caret_run: int = 0
+    panose_weight: int = 5
+    panose_letterform: int = 2
+    # Parametric weight multipliers (1.0 in Regular/Italic for bit-exact stability)
+    stem_scale: float = 1.0
+    bar_scale: float = 1.0
+    serif_h_scale: float = 1.0
+    serif_ext_scale: float = 1.0
+    diag_scale: float = 1.0
+    stroke_rx_scale: float = 1.0
+    stroke_ry_scale: float = 1.0
+    line_scale: float = 1.0
+    dot_scale: float = 1.0
+
+    @property
+    def filename(self):
+        return f"Moon-{self.slug}.ttf"
+
+    @property
+    def ps_name(self):
+        return f"Moon-{self.slug}"
+
+    @property
+    def full_name(self):
+        return f"Moon {self.style_name}"
+
+
+REGULAR_STYLE = FontStyle(
+    slug="Regular",
+    style_name="Regular",
+    bold=False,
+    italic=False,
+    weight_class=400,
+    fs_selection=0x40,
+    mac_style=0,
+    panose_weight=5,
+    panose_letterform=2,
+)
+
+BOLD_STYLE = FontStyle(
+    slug="Bold",
+    style_name="Bold",
+    bold=True,
+    italic=False,
+    weight_class=700,
+    fs_selection=0x20,
+    mac_style=1,
+    panose_weight=8,
+    panose_letterform=2,
+    stem_scale=1.38,
+    bar_scale=1.26,
+    serif_h_scale=1.22,
+    serif_ext_scale=0.80,
+    diag_scale=1.30,
+    stroke_rx_scale=1.32,
+    stroke_ry_scale=1.20,
+    line_scale=1.30,
+    dot_scale=1.14,
+)
+
+ITALIC_STYLE = FontStyle(
+    slug="Italic",
+    style_name="Italic",
+    bold=False,
+    italic=True,
+    weight_class=400,
+    fs_selection=0x01,
+    mac_style=2,
+    italic_angle=-ITALIC_ANGLE_DEG,
+    slant_slope=ITALIC_SLOPE,
+    caret_rise=1000,
+    caret_run=round(1000 * ITALIC_SLOPE),
+    panose_weight=5,
+    panose_letterform=9,
+)
+
+BOLD_ITALIC_STYLE = FontStyle(
+    slug="BoldItalic",
+    style_name="Bold Italic",
+    bold=True,
+    italic=True,
+    weight_class=700,
+    fs_selection=0x21,
+    mac_style=3,
+    italic_angle=-ITALIC_ANGLE_DEG,
+    slant_slope=ITALIC_SLOPE,
+    caret_rise=1000,
+    caret_run=round(1000 * ITALIC_SLOPE),
+    panose_weight=8,
+    panose_letterform=9,
+    stem_scale=1.38,
+    bar_scale=1.26,
+    serif_h_scale=1.22,
+    serif_ext_scale=0.80,
+    diag_scale=1.30,
+    stroke_rx_scale=1.32,
+    stroke_ry_scale=1.20,
+    line_scale=1.30,
+    dot_scale=1.14,
+)
+
+ALL_STYLES = (REGULAR_STYLE, BOLD_STYLE, ITALIC_STYLE, BOLD_ITALIC_STYLE)
+
+_CURRENT_STYLE = REGULAR_STYLE
+
+
+def current_style():
+    return _CURRENT_STYLE
+
+
+def set_style(style):
+    global _CURRENT_STYLE
+    _CURRENT_STYLE = style
+    return style
 
 
 def recording():
@@ -169,6 +302,42 @@ def rectangle(pen, x0, y0, x1, y1, clockwise=True):
     return polygon(pen, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], clockwise=clockwise)
 
 
+def h_rect(pen, x0, y0, x1, y1, scale=None, anchor="center"):
+    """Horizontal bar rectangle that thickens vertically in Bold around its anchor."""
+    style = _CURRENT_STYLE
+    if style.bold:
+        if y0 > y1:
+            y0, y1 = y1, y0
+        s = style.bar_scale if scale is None else scale
+        h = (y1 - y0) * s
+        if anchor == "top":
+            y0 = y1 - h
+        elif anchor == "bottom":
+            y1 = y0 + h
+        else:
+            cy = (y0 + y1) / 2.0
+            y0, y1 = cy - h / 2.0, cy + h / 2.0
+    return rectangle(pen, x0, y0, x1, y1)
+
+
+def v_rect(pen, x0, y0, x1, y1, scale=None, anchor="center"):
+    """Vertical bar rectangle that thickens horizontally in Bold around its anchor."""
+    style = _CURRENT_STYLE
+    if style.bold:
+        if x0 > x1:
+            x0, x1 = x1, x0
+        s = style.line_scale if scale is None else scale
+        w = (x1 - x0) * s
+        if anchor == "left":
+            x1 = x0 + w
+        elif anchor == "right":
+            x0 = x1 - w
+        else:
+            cx = (x0 + x1) / 2.0
+            x0, x1 = cx - w / 2.0, cx + w / 2.0
+    return rectangle(pen, x0, y0, x1, y1)
+
+
 def superellipse(pen, cx, cy, rx, ry=None, k=0.585, clockwise=True):
     """Draw a smooth 4-segment cubic superellipse (k=0.5523 circle, ~0.59 refined oval)."""
     ry = rx if ry is None else ry
@@ -187,7 +356,12 @@ def superellipse(pen, cx, cy, rx, ry=None, k=0.585, clockwise=True):
     return pb.close(clockwise=clockwise)
 
 
-def ellipse(pen, cx, cy, rx, ry=None, clockwise=True):
+def ellipse(pen, cx, cy, rx, ry=None, clockwise=True, _raw=False):
+    ry = rx if ry is None else ry
+    style = _CURRENT_STYLE
+    if style.bold and not _raw and clockwise and max(rx, ry) <= 65:
+        rx = rx * style.dot_scale
+        ry = ry * style.dot_scale
     return superellipse(pen, cx, cy, rx, ry, k=0.5522847498307936, clockwise=clockwise)
 
 
@@ -197,13 +371,22 @@ def modulated_ring(pen, x0, y0, x1, y1, w_vert, w_horiz, k_out=0.59, k_in=0.56):
     cy = (y0 + y1) / 2.0
     rx = (x1 - x0) / 2.0
     ry = (y1 - y0) / 2.0
+    style = _CURRENT_STYLE
+    if style.bold:
+        vs = 1.26 if w_vert <= 68 else 1.36
+        hs = 1.22
+        w_vert = min(w_vert * vs, rx * 0.78)
+        w_horiz = min(w_horiz * hs, ry * 0.72)
     superellipse(pen, cx, cy, rx, ry, k=k_out, clockwise=True)
     superellipse(pen, cx, cy, max(4.0, rx - w_vert), max(4.0, ry - w_horiz), k=k_in, clockwise=False)
     return pen
 
 
 def ring(pen, cx, cy, rx, ry, thickness):
-    ellipse(pen, cx, cy, rx, ry, clockwise=True)
+    style = _CURRENT_STYLE
+    if style.bold:
+        thickness = min(thickness * 1.26, min(rx, ry) * 0.62)
+    ellipse(pen, cx, cy, rx, ry, clockwise=True, _raw=True)
     ellipse(
         pen,
         cx,
@@ -211,6 +394,7 @@ def ring(pen, cx, cy, rx, ry, thickness):
         max(1, rx - thickness),
         max(1, ry - thickness),
         clockwise=False,
+        _raw=True,
     )
     return pen
 
@@ -236,6 +420,16 @@ def serif_stem(
     wedge flag (used on b, d, h, k) where the outer left tip sits slightly lower
     and angles up to the stem apex.
     """
+    style = _CURRENT_STYLE
+    if style.bold:
+        ws = 1.28 if width <= 72 else style.stem_scale
+        width = width * ws
+        sh = sh * style.serif_h_scale
+        top_l = top_l * style.serif_ext_scale
+        top_r = top_r * style.serif_ext_scale
+        bot_l = bot_l * style.serif_ext_scale
+        bot_r = bot_r * style.serif_ext_scale
+
     xl = cx - width / 2.0
     xr = cx + width / 2.0
     pb = PathBuilder(pen)
@@ -321,6 +515,19 @@ def serif_bar(
 
     Used for E, F, L, T, Z, z, 7 arms. `slant` gives subtle classical outward flare.
     """
+    style = _CURRENT_STYLE
+    if style.bold:
+        old_t = thick
+        thick = thick * style.bar_scale
+        tip_w = tip_w * 1.24
+        # Keep top-edge bars (CAP) and bottom-edge bars (0) anchored to CAP/baseline
+        if cy > CAP - old_t:
+            cy = CAP - thick / 2.0
+        elif cy < old_t:
+            cy = thick / 2.0
+        elif abs(cy - (XH - old_t / 2.0)) < 3.0:
+            cy = XH - thick / 2.0
+
     yb = cy - thick / 2.0
     yt = cy + thick / 2.0
     pb = PathBuilder(pen)
@@ -366,6 +573,9 @@ def serif_bar(
 
 def diagonal_bar(pen, x0, y0, x1, y1, hwidth):
     """Diagonal stroke with horizontal top & bottom cuts and exact horizontal width `hwidth`."""
+    style = _CURRENT_STYLE
+    if style.bold:
+        hwidth = hwidth * style.diag_scale
     hw = hwidth / 2.0
     return polygon(
         pen,
@@ -376,6 +586,11 @@ def diagonal_bar(pen, x0, y0, x1, y1, hwidth):
 
 def horiz_serif(pen, cx, y, left_w, right_w, h=SERIF_H, up=True, taper=5):
     """Standalone horizontal bracketed serif cap at baseline (up=True) or cap/x-height (up=False)."""
+    style = _CURRENT_STYLE
+    if style.bold:
+        h = h * style.serif_h_scale
+        left_w = left_w * 0.94
+        right_w = right_w * 0.94
     x0 = cx - left_w
     x1 = cx + right_w
     pb = PathBuilder(pen)
@@ -420,7 +635,6 @@ def _eval_cubic_list(cubics, s):
     p0, c1, c2, p1 = cubics[idx]
     pt = _cubic_point(p0, c1, c2, p1, t)
     dx, dy = _cubic_deriv(p0, c1, c2, p1, t)
-    # Fallback near degenerate endpoints
     if hypot(dx, dy) < 1e-6:
         eps = 1e-4 if t < 0.5 else -1e-4
         dx, dy = _cubic_deriv(p0, c1, c2, p1, max(0.0, min(1.0, t + eps)))
@@ -429,11 +643,7 @@ def _eval_cubic_list(cubics, s):
 
 
 def _fit_hermite_cubic(pts, tans):
-    """Fit a smooth sequence of cubic Beziers to sampled (point, unit_tangent) pairs.
-
-    Uses standard chord-length cubic Hermite interpolation with adaptive verification
-    so the resulting outline is clean G1 cubic Beziers with minimal control points.
-    """
+    """Fit a smooth sequence of cubic Beziers to sampled (point, unit_tangent) pairs."""
     segs = []
     for i in range(len(pts) - 1):
         p0, p1 = pts[i], pts[i + 1]
@@ -441,7 +651,6 @@ def _fit_hermite_cubic(pts, tans):
         chord = hypot(p1[0] - p0[0], p1[1] - p0[1])
         if chord < 1e-3:
             continue
-        # Scale handle length gently based on turning angle
         dot = max(-1.0, min(1.0, t0[0] * t1[0] + t0[1] * t1[1]))
         alpha = chord / (3.0 if dot > 0.7 else 2.75)
         c1 = (p0[0] + t0[0] * alpha, p0[1] + t0[1] * alpha)
@@ -459,7 +668,6 @@ def _sample_envelope(cubics, rx, ry, angle=0.0, width_fn=None, samples_per_seg=8
         s = i / float(total)
         pt, (tx, ty) = _eval_cubic_list(cubics, min(1.0, s))
         scale = 1.0 if width_fn is None else float(width_fn(s))
-        # Left normal = (-ty, tx), Right normal = (ty, -tx)
         ox, oy = _ellipse_support(-ty, tx, rx * scale, ry * scale, angle)
         left_pts.append((pt[0] + ox, pt[1] + oy))
         right_pts.append((pt[0] - ox, pt[1] - oy))
@@ -486,12 +694,10 @@ def _sample_envelope(cubics, rx, ry, angle=0.0, width_fn=None, samples_per_seg=8
             else:
                 res.append((dx / L, dy / L))
         if not is_closed:
-            # Blend endpoint tangents toward exact curve tangent for crisp perpendicular caps
             res[0] = base_tans[0]
             res[-1] = base_tans[-1]
         return res
 
-    # Subsample cleanly (every 2nd sample when curvature is gentle -> fewer, cleaner Beziers)
     step = 2
     if closed:
         l_sub = left_pts[::step] + [left_pts[0]]
@@ -526,18 +732,18 @@ def calligraphic_stroke(
     cap_end="flat",
     samples_per_seg=8,
 ):
-    """Sweep an elliptical calligraphic nib (rx, ry) along a chain of cubic Beziers.
+    """Sweep an elliptical calligraphic nib (rx, ry) along a chain of cubic Beziers."""
+    style = _CURRENT_STYLE
+    if style.bold:
+        rxs = 1.24 if rx <= 32 else style.stroke_rx_scale
+        rx = rx * rxs
+        ry = ry * style.stroke_ry_scale
 
-    Produces true smooth cubic Bezier outlines with authentic vertical-stress modulation
-    (rx = half-width on vertical strokes, ry = half-width on horizontal strokes).
-    `cap_start` / `cap_end`: 'flat', 'round', 'horizontal', or 'vertical'.
-    """
     l_pts, l_tans, r_pts, r_tans = _sample_envelope(
         cubics, rx, ry, angle=angle, width_fn=width_fn,
         samples_per_seg=samples_per_seg, closed=closed,
     )
     if closed:
-        # Determine which of left/right is outer by area magnitude
         def poly_area(ps):
             return 0.5 * sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(ps, ps[1:]))
 
@@ -563,13 +769,11 @@ def calligraphic_stroke(
         pb_in.close(clockwise=False)
         return pen
 
-    # Open stroke: left forward, end cap, right backward, start cap
     l_segs = _fit_hermite_cubic(l_pts, l_tans)
     r_rev_pts = list(reversed(r_pts))
     r_rev_tans = [(-tx, -ty) for tx, ty in reversed(r_tans)]
     r_segs = _fit_hermite_cubic(r_rev_pts, r_rev_tans)
 
-    # Adjust end points for horizontal or vertical shear caps if requested
     def add_cap(pb, p_from, p_to, tan_dir, kind):
         if kind == "round":
             mx = (p_from[0] + p_to[0]) / 2.0
@@ -578,7 +782,6 @@ def calligraphic_stroke(
             k = 0.55228475 * rad
             apex = (mx + tan_dir[0] * rad, my + tan_dir[1] * rad)
             c1 = (p_from[0] + tan_dir[0] * k, p_from[1] + tan_dir[1] * k)
-            # tangent at apex points from p_from toward p_to
             dx = (p_to[0] - p_from[0]) / (2.0 * rad or 1.0)
             dy = (p_to[1] - p_from[1]) / (2.0 * rad or 1.0)
             c2 = (apex[0] - dx * k, apex[1] - dy * k)
@@ -602,7 +805,9 @@ def calligraphic_stroke(
 
 def vertical_terminal(pen, x, y0, y1, width=36, side="left"):
     """Crisp tapered vertical serif terminal (used on C, G, S, c, s)."""
-    # side='left' means the curve attaches on the left side of this vertical terminal
+    style = _CURRENT_STYLE
+    if style.bold:
+        width = width * style.bar_scale
     if y0 > y1:
         y0, y1 = y1, y0
     x0 = x - width / 2.0
@@ -614,12 +819,15 @@ def vertical_terminal(pen, x, y0, y1, width=36, side="left"):
     return polygon(pen, pts, clockwise=True)
 
 
-def segment(pen, start, end, width):
+def segment(pen, start, end, width, _scaled=False):
+    style = _CURRENT_STYLE
+    if style.bold and not _scaled:
+        width = width * style.line_scale
     x1, y1 = start
     x2, y2 = end
     length = hypot(x2 - x1, y2 - y1)
     if not length:
-        return ellipse(pen, x1, y1, width / 2)
+        return ellipse(pen, x1, y1, width / 2, _raw=True)
     nx = -(y2 - y1) * width / (2 * length)
     ny = (x2 - x1) * width / (2 * length)
     return polygon(
@@ -633,19 +841,25 @@ def segment(pen, start, end, width):
     )
 
 
-def polyline(pen, points, width, round_joints=True):
+def polyline(pen, points, width, round_joints=True, _scaled=False):
+    style = _CURRENT_STYLE
+    if style.bold and not _scaled:
+        width = width * style.line_scale
     for start, end in zip(points, points[1:]):
-        segment(pen, start, end, width)
+        segment(pen, start, end, width, _scaled=True)
     if round_joints:
         for x, y in points[1:-1]:
-            ellipse(pen, x, y, width / 2)
+            ellipse(pen, x, y, width / 2, _raw=True)
     return pen
 
 
 def stroke_outline(pen, points, width, closed=False):
+    style = _CURRENT_STYLE
+    if style.bold:
+        width = width * style.line_scale
     points = list(points)
     if len(points) == 1:
-        return ellipse(pen, points[0][0], points[0][1], width / 2)
+        return ellipse(pen, points[0][0], points[0][1], width / 2, _raw=True)
     radius = width / 2
     left = []
     right = []
@@ -687,6 +901,15 @@ def transformed(source, transform=None, **kwargs):
     return result
 
 
+def italic_shear(source, slope=None, y_pivot=ITALIC_PIVOT_Y):
+    """Apply optical italic shear around y_pivot, preserving horizontal cell centering."""
+    if slope is None:
+        slope = _CURRENT_STYLE.slant_slope
+    if not slope:
+        return source
+    return transformed(source, Transform(1, 0, slope, 1, -slope * y_pivot, 0))
+
+
 def merged(*sources):
     result = recording()
     for source in sources:
@@ -708,10 +931,12 @@ def chevron(pen, x, y, size=145, width=50, direction=1):
 
 
 def arrow(pen, x0, x1, y=AXIS, width=50, left=False, right=True, double=False):
+    style = _CURRENT_STYLE
     if double:
-        ys = (y - 62, y + 62)
-        inset_r = 56 if right else 0
-        inset_l = 56 if left else 0
+        ys = (y - 68, y + 68) if style.bold else (y - 62, y + 62)
+        inset = 66 if style.bold else 56
+        inset_r = inset if right else 0
+        inset_l = inset if left else 0
         for line_y in ys:
             segment(pen, (x0 + inset_l, line_y), (x1 - inset_r, line_y), width * 0.92)
     else:

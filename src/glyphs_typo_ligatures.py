@@ -13,8 +13,10 @@ from drawing import (
     STEM_U,
     XH,
     calligraphic_stroke,
+    current_style,
     diagonal_bar,
     ellipse,
+    h_rect,
     horiz_serif,
     modulated_ring,
     polygon,
@@ -52,7 +54,9 @@ ALL_TYPO_LIGATURES = sorted(
 
 def _draw_t_body(pen, cx, draw_bar=True, bar_x0=None, bar_x1=None, w=78, foot_reach=234):
     """Draw a clean serif `t` stem + curved foot centered at stem `cx`."""
-    half = w / 2.0
+    style = current_style()
+    w_eff = w * (1.26 if w <= 70 else 1.33) if style.bold else w
+    half = w_eff / 2.0
     pb = PathBuilder(pen)
     pb.move(cx + half - 10, 650)
     pb.line(cx + half, 650)
@@ -64,13 +68,13 @@ def _draw_t_body(pen, cx, draw_bar=True, bar_x0=None, bar_x1=None, w=78, foot_re
     if draw_bar:
         bx0 = cx - 158 if bar_x0 is None else bar_x0
         bx1 = cx + 238 if bar_x1 is None else bar_x1
-        rectangle(pen, bx0, 454, bx1, 498)
+        h_rect(pen, bx0, 454, bx1, 498)
     f_mid = foot_reach * 0.53
     cubics = [
         ((cx, 140), (cx, 44), (cx + foot_reach * 0.20, 12), (cx + f_mid, 12)),
         ((cx + f_mid, 12), (cx + foot_reach * 0.76, 12), (cx + foot_reach * 0.91, 30), (cx + foot_reach, 62)),
     ]
-    calligraphic_stroke(pen, cubics, rx=half, ry=23, width_fn=lambda s: 1.0 - 0.22 * s)
+    calligraphic_stroke(pen, cubics, rx=w / 2.0, ry=23, width_fn=lambda s: 1.0 - 0.22 * s)
 
 
 def _f_arch_to_ball(pen, x_f, x_ball, y_peak=738, y_ball=678, ball_r=34, w=STEM_L):
@@ -114,11 +118,11 @@ def _draw_double_f_stems(pen, x1, x2, long_s=False, cross_end=None):
     # First f arches slightly lower and tucks cleanly beside the second f's rising arch
     _f_arch_to_ball(pen, x1, x1 + 224, y_peak=718, y_ball=670, ball_r=31, w=STEM_L)
     if long_s:
-        rectangle(pen, x1 - 158, 454, x1 + 8, 498)
-        rectangle(pen, x2 - 154, 454, x2 + 8, 498)
+        h_rect(pen, x1 - 158, 454, x1 + 8, 498)
+        h_rect(pen, x2 - 154, 454, x2 + 8, 498)
     else:
         ce = (x2 + 216) if cross_end is None else cross_end
-        rectangle(pen, x1 - 158, 454, ce, 498)
+        h_rect(pen, x1 - 158, 454, ce, 498)
 
 
 def _arch_crown(pen, x0, y0, x1, y1, peak_y=704, rx=18, ry=18):
@@ -151,7 +155,7 @@ def typo_ligature_glyph(sequence, base_glyphs):
         xf, xi = 304, 896
         serif_stem(pen, xf, 0, 560, width=STEM_L, bot_l=118, bot_r=126)
         _f_arch_to_dot(pen, xf, xi, y_peak=744, y_dot=656, dot_r=45)
-        rectangle(pen, xf - 160, 454, (xf + 8) if long_s else (xf + 216), 498)
+        h_rect(pen, xf - 160, 454, (xf + 8) if long_s else (xf + 216), 498)
         serif_stem(pen, xi, 0, XH, width=STEM_L, top_l=102, bot_l=118, bot_r=118)
 
     elif sequence in ("fl", "\u017fl"):
@@ -159,7 +163,7 @@ def typo_ligature_glyph(sequence, base_glyphs):
         xf, xl = 304, 896
         serif_stem(pen, xf, 0, 560, width=STEM_L, bot_l=118, bot_r=126)
         _f_arch_to_ascender(pen, xf, xl, y_peak=744, y_target=722)
-        rectangle(pen, xf - 160, 454, (xf + 8) if long_s else (xf + 226), 498)
+        h_rect(pen, xf - 160, 454, (xf + 8) if long_s else (xf + 226), 498)
         serif_stem(pen, xl, 0, ASC, width=STEM_L, top_l=0, bot_l=118, bot_r=118)
 
     elif sequence in ("ff", "\u017f\u017f"):
@@ -188,18 +192,18 @@ def typo_ligature_glyph(sequence, base_glyphs):
         serif_stem(pen, xf, 0, 560, width=STEM_L, bot_l=118, bot_r=124)
         if long_s:
             _f_arch_to_ascender(pen, xf, xt + 28, y_peak=744, y_target=654)
-            rectangle(pen, xf - 158, 454, xf + 10, 498)
+            h_rect(pen, xf - 158, 454, xf + 10, 498)
             _draw_t_body(pen, xt, draw_bar=True, bar_x0=xt - 144, bar_x1=xt + 238)
         else:
             _f_arch_to_ball(pen, xf, xf + 224, y_peak=742, y_ball=678, ball_r=34)
             _draw_t_body(pen, xt, draw_bar=False)
-            rectangle(pen, xf - 160, 454, xt + 238, 498)
+            h_rect(pen, xf - 160, 454, xt + 238, 498)
 
     elif sequence == "fj":
         xf, xj = 304, 962
         serif_stem(pen, xf, 0, 560, width=STEM_L, bot_l=118, bot_r=126)
         _f_arch_to_dot(pen, xf, xj, y_peak=744, y_dot=656, dot_r=45)
-        rectangle(pen, xf - 160, 454, xf + 216, 498)
+        h_rect(pen, xf - 160, 454, xf + 216, 498)
         serif_stem(pen, xj, 0, XH, width=STEM_L, top_l=106)
         cubics = [
             ((xj, 16), (xj, -146), (xj - 52, -214), (xj - 154, -214)),
@@ -212,7 +216,7 @@ def typo_ligature_glyph(sequence, base_glyphs):
         xf = 302
         serif_stem(pen, xf, 0, 560, width=STEM_L, bot_l=118, bot_r=124)
         _f_arch_to_ball(pen, xf, xf + 218, y_peak=742, y_ball=678, ball_r=34)
-        rectangle(pen, xf - 158, 454, xf + 10, 498)
+        h_rect(pen, xf - 158, 454, xf + 10, 498)
         transformed(base_glyphs["s"], Transform(1, 0, 0, 1, 580, 0)).replay(pen)
 
     # ------------------------------------------------------------------
@@ -268,12 +272,12 @@ def typo_ligature_glyph(sequence, base_glyphs):
         x1, x2 = 278, 838
         _draw_t_body(pen, x1, draw_bar=False)
         _draw_t_body(pen, x2, draw_bar=False)
-        rectangle(pen, x1 - 156, 454, x2 + 238, 498)
+        h_rect(pen, x1 - 156, 454, x2 + 238, 498)
 
     elif sequence in ("fb", "fh", "fk"):
         xf = 304
         serif_stem(pen, xf, 0, 560, width=STEM_L, bot_l=118, bot_r=120)
-        rectangle(pen, xf - 160, 454, xf + 216, 498)
+        h_rect(pen, xf - 160, 454, xf + 216, 498)
         second = sequence[1]
         x2 = 740
         _f_arch_to_ascender(pen, xf, x2, y_peak=744, y_target=722)
@@ -327,7 +331,7 @@ def build_unicode_presentation_ligatures(base_glyphs):
     serif_stem(p, 412, 0, 560, width=w, bot_l=56, bot_r=68)
     _f_arch_to_ball(p, 152, 316, y_peak=712, y_ball=668, ball_r=26, w=w)
     _f_arch_to_ball(p, 412, 544, y_peak=740, y_ball=682, ball_r=28, w=w)
-    rectangle(p, 72, 454, 536, 496)
+    h_rect(p, 72, 454, 536, 496)
     g["\ufb00"] = p
 
     # U+FB01 ﬁ (fi)
@@ -335,7 +339,7 @@ def build_unicode_presentation_ligatures(base_glyphs):
     w = 68
     serif_stem(p, 166, 0, 560, width=w, bot_l=72, bot_r=64)
     _f_arch_to_dot(p, 166, 434, y_peak=740, y_dot=656, dot_r=38, w=w)
-    rectangle(p, 78, 454, 304, 496)
+    h_rect(p, 78, 454, 304, 496)
     serif_stem(p, 434, 0, XH, width=w, top_l=60, bot_l=68, bot_r=76)
     g["\ufb01"] = p
 
@@ -344,7 +348,7 @@ def build_unicode_presentation_ligatures(base_glyphs):
     w = 68
     serif_stem(p, 166, 0, 560, width=w, bot_l=72, bot_r=64)
     _f_arch_to_ascender(p, 166, 434, y_peak=740, y_target=720, w=w)
-    rectangle(p, 78, 454, 316, 496)
+    h_rect(p, 78, 454, 316, 496)
     serif_stem(p, 434, 0, ASC, width=w, top_l=0, bot_l=68, bot_r=76)
     g["\ufb02"] = p
 
@@ -356,7 +360,7 @@ def build_unicode_presentation_ligatures(base_glyphs):
     serif_stem(p, 492, 0, XH, width=w, top_l=42, bot_l=44, bot_r=52)
     _f_arch_to_ball(p, 108, 226, y_peak=708, y_ball=666, ball_r=22, w=w)
     _f_arch_to_dot(p, 294, 492, y_peak=740, y_dot=656, dot_r=33, w=w)
-    rectangle(p, 46, 454, 396, 494)
+    h_rect(p, 46, 454, 396, 494)
     g["\ufb03"] = p
 
     # U+FB04 ﬄ (ffl)
@@ -367,7 +371,7 @@ def build_unicode_presentation_ligatures(base_glyphs):
     serif_stem(p, 494, 0, ASC, width=w, top_l=0, bot_l=44, bot_r=52)
     _f_arch_to_ball(p, 108, 226, y_peak=708, y_ball=666, ball_r=22, w=w)
     _f_arch_to_ascender(p, 294, 494, y_peak=740, y_target=720, w=w)
-    rectangle(p, 46, 454, 404, 494)
+    h_rect(p, 46, 454, 404, 494)
     g["\ufb04"] = p
 
     # U+FB05 ﬅ (ſt) — compact foot strictly inside 0..600!
@@ -375,7 +379,7 @@ def build_unicode_presentation_ligatures(base_glyphs):
     w = 64
     serif_stem(p, 156, 0, 560, width=w, bot_l=68, bot_r=64)
     _f_arch_to_ascender(p, 156, 418, y_peak=740, y_target=654, w=w)
-    rectangle(p, 70, 454, 168, 496)
+    h_rect(p, 70, 454, 168, 496)
     _draw_t_body(p, 398, draw_bar=True, bar_x0=296, bar_x1=546, w=w, foot_reach=148)
     g["\ufb05"] = p
 

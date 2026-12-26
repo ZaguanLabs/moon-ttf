@@ -17,13 +17,18 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 from drawing import (
     ADVANCE,
+    ALL_STYLES,
     CAP,
     PathBuilder,
+    REGULAR_STYLE,
     UPM,
     XH,
     arrow,
     calligraphic_stroke,
+    current_style,
     ellipse,
+    h_rect,
+    italic_shear,
     merged,
     polygon,
     polyline,
@@ -31,7 +36,9 @@ from drawing import (
     rectangle,
     ring,
     segment,
+    set_style,
     transformed,
+    v_rect,
 )
 from glyphs_cp437 import build_all_cp437
 from glyphs_latin import build_all_latin
@@ -48,7 +55,8 @@ from glyphs_typo_ligatures import (
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = ROOT / "reference" / "font_sun12x22.c"
-OUTPUT = ROOT / "dist" / "Moon-Regular.ttf"
+DIST_DIR = ROOT / "dist"
+OUTPUT = DIST_DIR / "Moon-Regular.ttf"
 ASCENT = 1100
 DESCENT = -300
 CAP_HEIGHT = CAP
@@ -59,6 +67,8 @@ ROW_RE = re.compile(
 
 COMBINING_MARKS = list(range(0x0300, 0x0370))
 TALL_LOWERCASE = set("bdfhklt\u0111\u0127\u0142\u00fe\u017f\u00df")
+# CP437 box drawing, blocks, shades, and geometric UI cells must stay strictly upright even in Italic
+UPRIGHT_CODEPOINTS = set(range(0x2500, 0x25E0)) - {0x25CC}
 
 
 def glyph_name(codepoint):
@@ -74,6 +84,10 @@ def read_bitmap_rows():
 
 def _wedge_accent(pen, x0, y0, x1, y1, w_start=26, w_end=56):
     """Tapered calligraphic wedge for acute/grave/double-acute/double-grave."""
+    style = current_style()
+    if style.bold:
+        w_start = w_start * 1.24
+        w_end = w_end * 1.24
     dx, dy = x1 - x0, y1 - y0
     length = (dx * dx + dy * dy) ** 0.5 or 1.0
     nx, ny = -dy / length, dx / length
@@ -109,8 +123,10 @@ def accent_shape(mark, center=300, above=True, level=0, uppercase=False, base_to
     elif mark == 0x0301:  # Acute
         _wedge_accent(pen, x - 46, base + 12, x + 52, base + 126, w_start=26, w_end=54)
     elif mark == 0x0302:  # Circumflex
-        polygon(pen, [(x - 116, base + 12), (x - 74, base + 12), (x + 2, base + 126), (x - 18, base + 126)])
-        polygon(pen, [(x - 18, base + 126), (x + 18, base + 126), (x + 116, base + 12), (x + 70, base + 12)])
+        w_in = 62 if current_style().bold else 74
+        w_top = 24 if current_style().bold else 18
+        polygon(pen, [(x - 116, base + 12), (x - w_in, base + 12), (x + 2, base + 126), (x - w_top, base + 126)])
+        polygon(pen, [(x - w_top, base + 126), (x + w_top, base + 126), (x + 116, base + 12), (x + w_in - 4, base + 12)])
     elif mark == 0x0303:  # Tilde (lush, smooth, sculptural calligraphic wave!)
         cubics = [
             ((x - 144, base + 34), (x - 102, base + 122), (x - 48, base + 126), (x, base + 74)),
@@ -122,7 +138,7 @@ def accent_shape(mark, center=300, above=True, level=0, uppercase=False, base_to
             samples_per_seg=10,
         )
     elif mark in (0x0304, 0x0305):  # Macron / Overline
-        rectangle(pen, x - 118, base + 42, x + 118, base + 84)
+        h_rect(pen, x - 118, base + 42, x + 118, base + 84)
     elif mark == 0x0306:  # Breve (smooth curved bowl)
         cubics = [
             ((x - 112, base + 116), (x - 86, base + 34), (x - 42, base + 24), (x, base + 24)),
@@ -147,8 +163,10 @@ def accent_shape(mark, center=300, above=True, level=0, uppercase=False, base_to
         _wedge_accent(pen, x - 84, base + 14, x - 14, base + 126, w_start=22, w_end=46)
         _wedge_accent(pen, x + 14, base + 14, x + 84, base + 126, w_start=22, w_end=46)
     elif mark == 0x030C:  # Caron
-        polygon(pen, [(x - 116, base + 122), (x - 70, base + 122), (x + 18, base + 12), (x - 18, base + 12)])
-        polygon(pen, [(x - 2, base + 12), (x + 18, base + 12), (x + 116, base + 122), (x + 74, base + 122)])
+        w_in = 62 if current_style().bold else 74
+        w_bot = 24 if current_style().bold else 18
+        polygon(pen, [(x - 116, base + 122), (x - w_in + 4, base + 122), (x + w_bot, base + 12), (x - w_bot, base + 12)])
+        polygon(pen, [(x - 2, base + 12), (x + w_bot, base + 12), (x + 116, base + 122), (x + w_in, base + 122)])
     elif mark == 0x030F:  # Double grave
         _wedge_accent(pen, x - 14, base + 14, x - 84, base + 126, w_start=22, w_end=46)
         _wedge_accent(pen, x + 84, base + 14, x + 14, base + 126, w_start=22, w_end=46)
@@ -190,9 +208,9 @@ def accent_shape(mark, center=300, above=True, level=0, uppercase=False, base_to
         ]
         calligraphic_stroke(pen, cubics, rx=22, ry=18, samples_per_seg=8)
     elif mark in (0x0331, 0x0332):  # Macron below / Low line
-        rectangle(pen, x - 118, base - 64, x + 118, base - 22)
+        h_rect(pen, x - 118, base - 64, x + 118, base - 22)
     elif mark in (0x0335, 0x0336):  # Short/Long stroke overlay
-        rectangle(pen, x - 130, 260, x + 130, 306)
+        h_rect(pen, x - 130, 260, x + 130, 306)
     elif mark in (0x0337, 0x0338):  # Short/Long solidus overlay
         segment(pen, (x - 130, 60), (x + 130, 580), 46)
     elif mark == 0x034F:  # Combining grapheme joiner (intentionally invisible)
@@ -344,7 +362,7 @@ def bar_overlay(base, y=320, diagonal=False):
     if diagonal:
         segment(pen, (140, y - 105), (460, y + 105), 46)
     else:
-        rectangle(pen, 118, y - 23, 482, y + 23)
+        h_rect(pen, 118, y - 23, 482, y + 23)
     return merged(base, pen)
 
 
@@ -695,101 +713,144 @@ def make_tt_glyph(pen):
     return tt_pen.glyph()
 
 
-def build_font():
+def build_style(style=REGULAR_STYLE):
+    """Build a single Moon family style (Regular, Bold, Italic, or BoldItalic)."""
+    set_style(style)
+    try:
+        glyphs = {}
+        glyphs.update(build_all_latin())
+        glyphs.update(build_ascii_punctuation(glyphs))
+        glyphs.update(build_latin1_punctuation(glyphs))
+        glyphs.update(build_all_cp437(glyphs))
+        glyphs.update(build_unicode_presentation_ligatures(glyphs))
+        add_latin_extensions(glyphs)
+        add_combining_marks(glyphs)
+
+        # Signature crescent-moon .notdef glyph
+        notdef = recording()
+        ring(notdef, 300, 340, 200, 250, 56)
+        ellipse(notdef, 368, 392, 138, 192, clockwise=False, _raw=True)
+        glyphs[".notdef"] = notdef
+
+        cmap = {}
+        for character in glyphs:
+            if len(character) == 1:
+                cmap[ord(character)] = glyph_name(ord(character))
+        named_glyphs = {glyph_name(ord(character)): pen for character, pen in glyphs.items() if len(character) == 1}
+        named_glyphs[".notdef"] = notdef
+        feature_text = add_canonical_composition(named_glyphs) + add_ligatures(named_glyphs, glyphs)
+
+        # Apply unified optical italic shear to all non-box-drawing glyphs
+        if style.slant_slope:
+            upright_names = {".notdef"} | {
+                cmap[cp] for cp in UPRIGHT_CODEPOINTS if cp in cmap
+            }
+            for name, pen in list(named_glyphs.items()):
+                if name not in upright_names:
+                    named_glyphs[name] = italic_shear(pen, slope=style.slant_slope)
+
+        glyph_order = [".notdef"] + sorted(
+            (name for name in named_glyphs if name != ".notdef"),
+            key=lambda name: (not name.startswith("uni"), name),
+        )
+        tt_glyphs = {name: make_tt_glyph(named_glyphs[name]) for name in glyph_order}
+
+        fb = FontBuilder(UPM, isTTF=True)
+        fb.setupGlyphOrder(glyph_order)
+        fb.setupCharacterMap({cp: name for cp, name in cmap.items() if name is not None})
+        fb.setupGlyf(tt_glyphs)
+        glyf = fb.font["glyf"]
+        metrics = {}
+        for name in glyph_order:
+            codepoints = [cp for cp, glyph in cmap.items() if glyph == name]
+            advance = (0 if any(0x300 <= cp <= 0x36F for cp in codepoints) else
+                       ((len(name.split(".")) - 1) * ADVANCE
+                        if name.startswith("lig.") else ADVANCE))
+            glyph = glyf[name]
+            glyph.recalcBounds(glyf)
+            lsb = glyph.xMin if glyph.numberOfContours > 0 else 0
+            metrics[name] = (advance, lsb)
+        fb.setupHorizontalMetrics(metrics)
+        fb.setupHorizontalHeader(ascent=ASCENT, descent=DESCENT, lineGap=50)
+        fb.font["hhea"].caretSlopeRise = style.caret_rise
+        fb.font["hhea"].caretSlopeRun = style.caret_run
+        fb.setupNameTable({
+            "familyName": "Moon",
+            "styleName": style.style_name,
+            "uniqueFontIdentifier": f"{style.full_name} 1.400",
+            "fullName": style.full_name,
+            "psName": style.ps_name,
+            "version": "Version 1.400",
+            "manufacturer": "Spifflemonk",
+            "designer": "Moon contributors",
+            "description": "A refined serif coding font inspired by Sun 12x22, with international Latin coverage and coding ligatures.",
+            "licenseDescription": "GNU General Public License version 2.0; see the accompanying COPYING file.",
+            "licenseInfoURL": "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html",
+        })
+        fb.setupOS2(
+            sTypoAscender=ASCENT,
+            sTypoDescender=DESCENT,
+            sTypoLineGap=50,
+            usWinAscent=ASCENT,
+            usWinDescent=-DESCENT,
+            sxHeight=X_HEIGHT,
+            sCapHeight=CAP_HEIGHT,
+            achVendID="MOON",
+            fsSelection=style.fs_selection,
+            usWeightClass=style.weight_class,
+            usWidthClass=5,
+            fsType=0,
+        )
+        fb.font["OS/2"].xAvgCharWidth = ADVANCE
+        fb.font["OS/2"].panose.bFamilyType = 2
+        fb.font["OS/2"].panose.bSerifStyle = 2
+        fb.font["OS/2"].panose.bWeight = style.panose_weight
+        fb.font["OS/2"].panose.bProportion = 9
+        fb.font["OS/2"].panose.bLetterform = style.panose_letterform
+        fb.setupPost(isFixedPitch=1)
+        fb.font["post"].italicAngle = style.italic_angle
+        fb.font["post"].underlinePosition = -140
+        fb.font["post"].underlineThickness = 66 if style.bold else 52
+        fb.setupMaxp()
+        addOpenTypeFeaturesFromString(fb.font, feature_text)
+        fb.font["head"].flags |= 0x0002
+        fb.font["head"].macStyle = style.mac_style
+        fb.font["head"].fontRevision = 1.4
+        fb.font["head"].created = 3786825600
+        fb.font["head"].modified = 3786825600
+        DIST_DIR.mkdir(parents=True, exist_ok=True)
+        out_path = DIST_DIR / style.filename
+        fb.save(out_path)
+        return fb.font, out_path, feature_text, glyph_order
+    finally:
+        set_style(REGULAR_STYLE)
+
+
+def build_font(styles=ALL_STYLES):
     # Validate Sun 12x22 reference data integrity
     read_bitmap_rows()
 
-    glyphs = {}
-    glyphs.update(build_all_latin())
-    glyphs.update(build_ascii_punctuation(glyphs))
-    glyphs.update(build_latin1_punctuation(glyphs))
-    glyphs.update(build_all_cp437(glyphs))
-    glyphs.update(build_unicode_presentation_ligatures(glyphs))
-    add_latin_extensions(glyphs)
-    add_combining_marks(glyphs)
+    built = {}
+    regular_data = None
+    for style in styles:
+        ttfont, out_path, feature_text, glyph_order = build_style(style)
+        digest = hashlib.sha256(out_path.read_bytes()).hexdigest()
+        built[style.slug] = {
+            "file": style.filename,
+            "style": style.style_name,
+            "weight": style.weight_class,
+            "italic": style.italic,
+            "glyphs": len(glyph_order),
+            "sha256": digest,
+        }
+        if style == REGULAR_STYLE:
+            regular_data = (ttfont, out_path, feature_text, glyph_order, digest)
 
-    # Signature crescent-moon .notdef glyph
-    notdef = recording()
-    ring(notdef, 300, 340, 200, 250, 56)
-    ellipse(notdef, 368, 392, 138, 192, clockwise=False)
-    glyphs[".notdef"] = notdef
+    if regular_data is None:
+        return
 
-    cmap = {}
-    for character in glyphs:
-        if len(character) == 1:
-            cmap[ord(character)] = glyph_name(ord(character))
-    named_glyphs = {glyph_name(ord(character)): pen for character, pen in glyphs.items() if len(character) == 1}
-    named_glyphs[".notdef"] = notdef
-    feature_text = add_canonical_composition(named_glyphs) + add_ligatures(named_glyphs, glyphs)
-
-    glyph_order = [".notdef"] + sorted(
-        (name for name in named_glyphs if name != ".notdef"),
-        key=lambda name: (not name.startswith("uni"), name),
-    )
-    tt_glyphs = {name: make_tt_glyph(named_glyphs[name]) for name in glyph_order}
-
-    fb = FontBuilder(UPM, isTTF=True)
-    fb.setupGlyphOrder(glyph_order)
-    fb.setupCharacterMap({cp: name for cp, name in cmap.items() if name is not None})
-    fb.setupGlyf(tt_glyphs)
-    glyf = fb.font["glyf"]
-    metrics = {}
-    for name in glyph_order:
-        codepoints = [cp for cp, glyph in cmap.items() if glyph == name]
-        advance = (0 if any(0x300 <= cp <= 0x36F for cp in codepoints) else
-                   ((len(name.split(".")) - 1) * ADVANCE
-                    if name.startswith("lig.") else ADVANCE))
-        glyph = glyf[name]
-        glyph.recalcBounds(glyf)
-        lsb = glyph.xMin if glyph.numberOfContours > 0 else 0
-        metrics[name] = (advance, lsb)
-    fb.setupHorizontalMetrics(metrics)
-    fb.setupHorizontalHeader(ascent=ASCENT, descent=DESCENT, lineGap=50)
-    fb.setupNameTable({
-        "familyName": "Moon",
-        "styleName": "Regular",
-        "uniqueFontIdentifier": "Moon Regular 1.400",
-        "fullName": "Moon Regular",
-        "psName": "Moon-Regular",
-        "version": "Version 1.400",
-        "manufacturer": "Spifflemonk",
-        "designer": "Moon contributors",
-        "description": "A refined serif coding font inspired by Sun 12x22, with international Latin coverage and coding ligatures.",
-        "licenseDescription": "GNU General Public License version 2.0; see the accompanying COPYING file.",
-        "licenseInfoURL": "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html",
-    })
-    fb.setupOS2(
-        sTypoAscender=ASCENT,
-        sTypoDescender=DESCENT,
-        sTypoLineGap=50,
-        usWinAscent=ASCENT,
-        usWinDescent=-DESCENT,
-        sxHeight=X_HEIGHT,
-        sCapHeight=CAP_HEIGHT,
-        achVendID="MOON",
-        fsSelection=0x40,
-        usWeightClass=400,
-        usWidthClass=5,
-        fsType=0,
-    )
-    fb.font["OS/2"].xAvgCharWidth = ADVANCE
-    fb.font["OS/2"].panose.bFamilyType = 2
-    fb.font["OS/2"].panose.bSerifStyle = 2
-    fb.font["OS/2"].panose.bWeight = 5
-    fb.font["OS/2"].panose.bProportion = 9
-    fb.setupPost(isFixedPitch=1)
-    fb.font["post"].underlinePosition = -140
-    fb.font["post"].underlineThickness = 52
-    fb.setupMaxp()
-    addOpenTypeFeaturesFromString(fb.font, feature_text)
-    fb.font["head"].flags |= 0x0002
-    fb.font["head"].fontRevision = 1.4
-    fb.font["head"].created = 3786825600
-    fb.font["head"].modified = 3786825600
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    fb.save(OUTPUT)
-
-    supported = set(fb.font.getBestCmap())
+    ttfont, out_path, feature_text, glyph_order, digest = regular_data
+    supported = set(ttfont.getBestCmap())
     blocks = {}
     for name, start, end in [
         ("ASCII", 0x20, 0x7E),
@@ -807,25 +868,32 @@ def build_font():
             "missing": [f"U+{cp:04X}" for cp in range(start, end + 1) if cp not in supported],
         }
     report = {
-        "font": "Moon Regular",
+        "font": "Moon",
         "version": "1.400",
         "glyphs": len(glyph_order),
         "unicode_mappings": len(supported),
         "ligatures": len([name for name in glyph_order if name.startswith("lig.")]),
         "coding_ligatures": len(LIGATURES),
         "typographic_ligatures": len(ALL_TYPO_LIGATURES),
+        "styles": built,
         "blocks": blocks,
-        "sha256": hashlib.sha256(OUTPUT.read_bytes()).hexdigest(),
+        "sha256": digest,
     }
-    (ROOT / "dist" / "coverage.json").write_text(json.dumps(report, indent=2) + "\n")
-    (ROOT / "dist" / "features.fea").write_text(feature_text)
+    (DIST_DIR / "coverage.json").write_text(json.dumps(report, indent=2) + "\n")
+    (DIST_DIR / "features.fea").write_text(feature_text)
     print(json.dumps(report, indent=2))
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build the Moon font")
-    parser.parse_args()
-    build_font()
+    parser = argparse.ArgumentParser(description="Build the Moon font family")
+    parser.add_argument(
+        "--style",
+        choices=[s.slug for s in ALL_STYLES],
+        help="Build only a single style instead of the full 4-style family",
+    )
+    args = parser.parse_args()
+    styles = tuple(s for s in ALL_STYLES if s.slug == args.style) if args.style else ALL_STYLES
+    build_font(styles)
 
 
 if __name__ == "__main__":

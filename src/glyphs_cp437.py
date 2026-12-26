@@ -16,8 +16,10 @@ from drawing import (
     STEM_U,
     XH,
     calligraphic_stroke,
+    current_style,
     diagonal_bar,
     ellipse,
+    h_rect,
     horiz_serif,
     modulated_ring,
     polygon,
@@ -29,6 +31,7 @@ from drawing import (
     serif_bar,
     serif_stem,
     transformed,
+    v_rect,
 )
 
 # Exact seamless CP437 cell box coordinates (12x22 * 50u -> x=0..600, y=-300..800)
@@ -43,10 +46,13 @@ DOUBLE_OFF = (DOUBLE_W + DOUBLE_GAP) / 2.0  # 60
 
 def _box_glyph(up=0, down=0, left=0, right=0):
     """Build exact, razor-sharp CP437 box drawing glyph (0=none, 1=single, 2=double)."""
+    style = current_style()
     p = recording()
-    sw = SINGLE_W / 2.0
-    dw = DOUBLE_W / 2.0
-    off = DOUBLE_OFF
+    single_w = 82 if style.bold else SINGLE_W
+    double_w = 64 if style.bold else DOUBLE_W
+    off = 64 if style.bold else DOUBLE_OFF
+    sw = single_w / 2.0
+    dw = double_w / 2.0
 
     # Horizontal arms
     def h_bounds(dir_type):
@@ -69,7 +75,7 @@ def _box_glyph(up=0, down=0, left=0, right=0):
         if down == 1:
             y_start = BOX_CY
         elif left == 2 or right == 2:
-            y_start = h_outer_t - DOUBLE_W
+            y_start = h_outer_t - double_w
         elif left == 1 or right == 1:
             y_start = h_outer_b
         rectangle(p, BOX_CX - sw, y_start, BOX_CX + sw, BOX_Y1)
@@ -78,7 +84,7 @@ def _box_glyph(up=0, down=0, left=0, right=0):
         if up == 1:
             y_end = BOX_CY
         elif left == 2 or right == 2:
-            y_end = h_outer_b + DOUBLE_W
+            y_end = h_outer_b + double_w
         elif left == 1 or right == 1:
             y_end = h_outer_t
         rectangle(p, BOX_CX - sw, BOX_Y0, BOX_CX + sw, y_end)
@@ -89,7 +95,7 @@ def _box_glyph(up=0, down=0, left=0, right=0):
         if right == 1:
             x_end = BOX_CX
         elif up == 2 or down == 2:
-            x_end = v_outer_l + DOUBLE_W
+            x_end = v_outer_l + double_w
         elif up == 1 or down == 1:
             x_end = v_outer_r
         rectangle(p, BOX_X0, BOX_CY - sw, x_end, BOX_CY + sw)
@@ -98,7 +104,7 @@ def _box_glyph(up=0, down=0, left=0, right=0):
         if left == 1:
             x_start = BOX_CX
         elif up == 2 or down == 2:
-            x_start = v_outer_r - DOUBLE_W
+            x_start = v_outer_r - double_w
         elif up == 1 or down == 1:
             x_start = v_outer_l
         rectangle(p, x_start, BOX_CY - sw, BOX_X1, BOX_CY + sw)
@@ -400,7 +406,7 @@ def build_cp437_greek_and_math(latin_glyphs):
     # σ (U+03C3)
     p = recording()
     modulated_ring(p, 84, -OVER, 456, 494, w_vert=76, w_horiz=44, k_out=0.59, k_in=0.56)
-    rectangle(p, 270, 450, 536, 500)
+    h_rect(p, 270, 450, 536, 500, anchor="top")
     g["\u03c3"] = p
 
     # τ (U+03C4)
@@ -450,8 +456,8 @@ def build_cp437_greek_and_math(latin_glyphs):
 
     # ∟ (U+221F) RIGHT ANGLE
     p = recording()
-    rectangle(p, 118, 96, 174, 580)
-    rectangle(p, 118, 96, 512, 152)
+    v_rect(p, 118, 96, 174, 580, anchor="left")
+    h_rect(p, 118, 96, 512, 152, anchor="bottom")
     g["\u221f"] = p
 
     # ∩ (U+2229) INTERSECTION
@@ -478,20 +484,20 @@ def build_cp437_greek_and_math(latin_glyphs):
     # ≡ (U+2261) IDENTICAL TO
     p = recording()
     for y in (156, AXIS, 444):
-        rectangle(p, 82, y - 26, 518, y + 26)
+        h_rect(p, 82, y - 26, 518, y + 26)
     g["\u2261"] = p
 
     # ≤ (U+2264) & ≥ (U+2265)
     p = recording()
     polyline(p, [(492, 554), (112, 376), (492, 198)], 52)
-    rectangle(p, 108, 72, 496, 124)
+    h_rect(p, 108, 72, 496, 124)
     g["\u2264"] = p
     g["\u2265"] = transformed(p, Transform(-1, 0, 0, 1, 600, 0))
 
     # ⌐ (U+2310) REVERSED NOT SIGN
     p = recording()
-    rectangle(p, 84, 346, 516, 400)
-    rectangle(p, 84, 176, 138, 400)
+    h_rect(p, 84, 346, 516, 400, anchor="top")
+    v_rect(p, 84, 176, 138, 400, anchor="left")
     g["\u2310"] = p
 
     # ⌠ (U+2320) & ⌡ (U+2321) TOP / BOTTOM HALF INTEGRAL
@@ -619,8 +625,8 @@ def build_cp437_controls():
     # ♀ (U+2640) & ♂ (U+2642)
     p = recording()
     ring(p, 300, 480, 152, 152, 48)
-    rectangle(p, 276, 44, 324, 340)
-    rectangle(p, 178, 154, 422, 202)
+    v_rect(p, 276, 44, 324, 340)
+    h_rect(p, 178, 154, 422, 202)
     g["\u2640"] = p
 
     p = recording()

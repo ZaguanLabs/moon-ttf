@@ -18,4 +18,4 @@ test: font
 	$(PYTHON) -m unittest discover -s tests -v
 
 verify: all
-	fc-validate dist/Moon-Regular.ttf
+	fc-validate dist/Moon-Regular.ttf dist/Moon-Bold.ttf dist/Moon-Italic.ttf dist/Moon-BoldItalic.ttf
