@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+
+# Bit Lantern local data
+.bitlantern/

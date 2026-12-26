@@ -1,0 +1,47 @@
+{
+  "font": "Moon Regular",
+  "version": "1.400",
+  "glyphs": 1244,
+  "unicode_mappings": 1103,
+  "ligatures": 132,
+  "coding_ligatures": 106,
+  "typographic_ligatures": 26,
+  "blocks": {
+    "ASCII": {
+      "supported": 95,
+      "total": 95,
+      "missing": []
+    },
+    "Latin-1 Supplement (printable)": {
+      "supported": 96,
+      "total": 96,
+      "missing": []
+    },
+    "Latin Extended-A": {
+      "supported": 128,
+      "total": 128,
+      "missing": []
+    },
+    "Latin Extended-B": {
+      "supported": 208,
+      "total": 208,
+      "missing": []
+    },
+    "IPA Extensions": {
+      "supported": 96,
+      "total": 96,
+      "missing": []
+    },
+    "Combining Diacritical Marks": {
+      "supported": 112,
+      "total": 112,
+      "missing": []
+    },
+    "Latin Extended Additional": {
+      "supported": 256,
+      "total": 256,
+      "missing": []
+    }
+  },
+  "sha256": "43db7ca3f053842855c1c90d9f3b2c4ea5b08c8a56e6bc3ebdf4ebfb95756df3"
+}
