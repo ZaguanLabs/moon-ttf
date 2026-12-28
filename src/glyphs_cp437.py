@@ -483,38 +483,36 @@ def build_box_and_blocks():
         g[chr(0x2589 + idx)] = p
     p = recording(); rectangle(p, BOX_CX, BOX_Y0, BOX_X1, BOX_Y1); g["\u2590"] = p  # ▐
 
-    # Crisp uniform geometric Shades (░ ▒ ▓) — exact 6x14 grid inside 600x1400!
-    cell = 100
-    n_rows = cell_h // cell  # 14
-    # ░ LIGHT SHADE (25% density)
+    # Crisp uniform geometric Shades (░ ▒ ▓) — moiré-free 4x10 tiling inside 600x1400!
+    # 4 cols x 10 rows (150x140 tiles; both dimensions even for seamless cross-cell tiling)
+    shade_dx, shade_dy = 150, 140
+    # ░ LIGHT SHADE (clean 2x5 orthogonal dot grid on 300x280 pitch — zero moiré at 12-24px)
     p = recording()
-    for row in range(n_rows):
-        y = BOX_Y0 + row * cell
-        for col in range(6):
-            if (col + (row % 2) * 2) % 4 == 0:
-                x = col * cell
-                rectangle(p, x + 15, y + 15, x + 85, y + 85)
+    for row in range(5):
+        cy = BOX_Y0 + row * 280 + 140
+        for col in range(2):
+            cx = BOX_X0 + col * 300 + 150
+            rectangle(p, cx - 58, cy - 56, cx + 58, cy + 56)
     g["\u2591"] = p
 
-    # ▒ MEDIUM SHADE (50% crisp checkerboard)
+    # ▒ MEDIUM SHADE (50% crisp 4x10 checkerboard)
     p = recording()
-    for row in range(n_rows):
-        y = BOX_Y0 + row * cell
-        for col in range(6):
+    for row in range(10):
+        y = BOX_Y0 + row * shade_dy
+        for col in range(4):
             if (row + col) % 2 == 0:
-                x = col * cell
-                rectangle(p, x, y, x + cell, y + cell)
+                x = BOX_X0 + col * shade_dx
+                rectangle(p, x, y, x + shade_dx, y + shade_dy)
     g["\u2592"] = p
 
-    # ▓ DARK SHADE (75% density: full block with crisp 25% CCW holes!)
+    # ▓ DARK SHADE (75% density: full block with crisp 2x5 CCW holes!)
     p = recording()
     rectangle(p, BOX_X0, BOX_Y0, BOX_X1, BOX_Y1, clockwise=True)
-    for row in range(n_rows):
-        y = BOX_Y0 + row * cell
-        for col in range(6):
-            if (col + (row % 2) * 2) % 4 == 0:
-                x = col * cell
-                rectangle(p, x + 15, y + 15, x + 85, y + 85, clockwise=False)
+    for row in range(5):
+        cy = BOX_Y0 + row * 280 + 140
+        for col in range(2):
+            cx = BOX_X0 + col * 300 + 150
+            rectangle(p, cx - 70, cy - 67, cx + 70, cy + 67, clockwise=False)
     g["\u2593"] = p
 
     # Upper 1/8 (▔ U+2594) and Right 1/8 (▕ U+2595)
@@ -547,12 +545,13 @@ def build_box_and_blocks():
         g[chr(cp)] = p
 
     # Complete Unicode Braille Patterns U+2800..U+28FF (all 256 glyphs for btop graphs!)
-    # Standard Unicode bit-to-(col, row) mapping where row 0 is top, row 3 is bottom:
+    # Exact uniform 2x4 grid inside 600x1400: 300u horizontal pitch & 350u vertical pitch
+    # both within each cell and across cell/row boundaries, with crisp square dots.
     # bit 0 -> (0,0), bit 1 -> (0,1), bit 2 -> (0,2), bit 6 -> (0,3)
     # bit 3 -> (1,0), bit 4 -> (1,1), bit 5 -> (1,2), bit 7 -> (1,3)
-    braille_xs = (172, 428)
-    braille_ys = (896, 566, 234, -96)
-    dot_r = 66 if current_style().bold else 56
+    braille_xs = (150, 450)
+    braille_ys = (925, 575, 225, -125)
+    dot_rx, dot_ry = 60, 65
     bit_pos = [
         (0, 0), (0, 1), (0, 2),
         (1, 0), (1, 1), (1, 2),
@@ -562,11 +561,12 @@ def build_box_and_blocks():
         p = recording()
         for bit, (col, row) in enumerate(bit_pos):
             if bits & (1 << bit):
-                ellipse(p, braille_xs[col], braille_ys[row], dot_r, dot_r, _raw=True)
+                cx, cy = braille_xs[col], braille_ys[row]
+                rectangle(p, cx - dot_rx, cy - dot_ry, cx + dot_rx, cy + dot_ry)
         g[chr(0x2800 + bits)] = p
 
-    # ■ BLACK SQUARE, ▬ BLACK RECTANGLE
-    p = recording(); rectangle(p, 110, 110, 490, 490); g["\u25a0"] = p
+    # ■ BLACK SQUARE (crisp segmented meter bar for btop CPU/GPU/Disk usage), ▬ BLACK RECTANGLE
+    p = recording(); rectangle(p, 45, 40, 555, 600); g["\u25a0"] = p
     p = recording(); rectangle(p, 60, 170, 540, 350); g["\u25ac"] = p
 
     return g
@@ -680,7 +680,10 @@ def build_cp437_greek_and_math(latin_glyphs):
     modulated_ring(p, 84, 0, 516, 496, w_vert=74, w_horiz=44, k_out=0.59, k_in=0.56)
     g["\u03c6"] = p
 
-    # ⁿ (U+207F)
+    # Superscript digits ⁰ ⁴ ⁵ ⁶ ⁷ ⁸ ⁹ (matching ¹ ² ³ for btop ¹cpu..⁵gpu0 headers) & ⁿ
+    g["\u2070"] = transformed(latin_glyphs["0"], Transform(0.56, 0, 0, 0.56, 132, 336))
+    for digit, cp in zip("456789", range(0x2074, 0x207A)):
+        g[chr(cp)] = transformed(latin_glyphs[digit], Transform(0.56, 0, 0, 0.56, 132, 336))
     g["\u207f"] = transformed(latin_glyphs["n"], Transform(0.56, 0, 0, 0.56, 132, 344))
 
     # ₧ (U+20A7) PESETA SIGN
@@ -821,6 +824,13 @@ def build_cp437_controls():
     g["\u2193"] = _arrow_v(down=True)
     g["\u2195"] = _arrow_v(up=True, down=True)
     g["\u21a8"] = _arrow_v(up=True, down=True, base=True)
+
+    # ↵ (U+21B5) DOWNWARDS ARROW WITH CORNER LEFTWARDS (Return / Enter key in btop)
+    p = recording()
+    rectangle(p, 456, 234, 508, 610)
+    rectangle(p, 138, 234, 508, 286)
+    polygon(p, [(90, 260), (246, 396), (246, 124)])
+    g["\u21b5"] = p
 
     # ⌂ (U+2302) HOUSE
     p = recording()

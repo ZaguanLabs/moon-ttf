@@ -44,7 +44,7 @@ class MoonFontTests(unittest.TestCase):
 
     def test_metadata_and_embedding(self):
         self.assertEqual(self.font["head"].unitsPerEm, 1000)
-        self.assertAlmostEqual(self.font["head"].fontRevision, 1.5, places=4)
+        self.assertAlmostEqual(self.font["head"].fontRevision, 1.51, places=4)
         self.assertEqual(self.font["post"].isFixedPitch, 1)
         self.assertEqual(self.font["OS/2"].fsType, 0)
         self.assertEqual(self.font["OS/2"].xAvgCharWidth, 600)
@@ -388,15 +388,29 @@ class MoonFontTests(unittest.TestCase):
                     self.assertEqual(sum(item["ax"] for item in shaped), len(seq) * 600)
 
                 # Box drawing & blocks span full cell height (-300..1100) and stay upright in Italic
-                for cp in (0x2502, 0x2503, 0x2551, 0x2588):
+                for cp in (0x2502, 0x2503, 0x2551, 0x2588, 0x2592, 0x2593):
                     g = glyf[cmap[cp]]
                     self.assertEqual((g.yMin, g.yMax), (-300, 1100), f"{style.slug} U+{cp:04X}")
-                for cp in (0x2500, 0x250C, 0x2554, 0x256D, 0x256E, 0x256F, 0x2570, 0x28FF):
+                for cp in (0x2500, 0x250C, 0x2554, 0x256D, 0x256E, 0x256F, 0x2570, 0x2591, 0x25A0, 0x28FF):
                     g = glyf[cmap[cp]]
                     self.assertGreaterEqual(g.xMin, 0, f"{style.slug} U+{cp:04X}")
                     self.assertLessEqual(g.xMax, 600, f"{style.slug} U+{cp:04X}")
                     self.assertGreaterEqual(g.yMin, -300, f"{style.slug} U+{cp:04X}")
                     self.assertLessEqual(g.yMax, 1100, f"{style.slug} U+{cp:04X}")
+
+                # Uniform Braille grid (exact 300u horizontal & 350u vertical pitch across cells/rows)
+                b_full = glyf[cmap[0x28FF]]
+                self.assertEqual(b_full.xMin + b_full.xMax, 600, f"{style.slug} Braille X symmetry")
+                self.assertEqual(b_full.yMin + b_full.yMax, 800, f"{style.slug} Braille Y symmetry")
+                # btop meter square ■ fills ~85% width with crisp divider gap & cap-body height
+                sq = glyf[cmap[0x25A0]]
+                self.assertGreaterEqual(sq.xMax - sq.xMin, 480, f"{style.slug} U+25A0 width")
+                self.assertLessEqual(sq.xMax - sq.xMin, 540, f"{style.slug} U+25A0 gap")
+                self.assertGreaterEqual(sq.yMax - sq.yMin, 520, f"{style.slug} U+25A0 height")
+                # btop header superscripts ⁰ ⁴..⁹ and Return arrow ↵ present in all styles
+                for cp in (0x2070, 0x2074, 0x2075, 0x2076, 0x2077, 0x2078, 0x2079, 0x21B5):
+                    self.assertIn(cp, cmap, f"{style.slug} missing U+{cp:04X}")
+                    self.assertGreater(glyf[cmap[cp]].numberOfContours, 0, f"{style.slug} empty U+{cp:04X}")
 
         # Verify true Bold has bolder stem width than Regular (e.g. `l` stem thickness)
         reg_i = fonts["Regular"]["glyf"]["I"]

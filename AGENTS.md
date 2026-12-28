@@ -6,7 +6,7 @@ bracketed serifs, subtle ~1.65:1 vertical-dominant stroke contrast, classic doub
 `a/g`, and CP437 character, crafted as smooth cubic Bezier outlines rather than traced
 pixels or skeletonized polylines.
 
-Version 1.500 has 1471 Unicode mappings (including `U+FB00..U+FB06` presentation
+Version 1.510 has 1479 Unicode mappings (including `U+FB00..U+FB06` presentation
 ligatures), comprehensive international Latin coverage, Norwegian and Spanish support,
 complete Unicode Box Drawing (`U+2500..U+257F`), Block Elements (`U+2580..U+259F`), and
 Braille Patterns (`U+2800..U+28FF`) spanning the full zero-lineGap cell height (`-300..1100`)
