@@ -507,7 +507,7 @@ def terminal_in_action_specimen():
         ),
         (
             _box_row("║", [
-                [(" MOON 1.400 · 4-STYLE FAMILY", accent), ("  ·  ", dim), ("Regular / Bold / Italic / Bold Italic", fg)],
+                [(" MOON 1.500 · 4-STYLE FAMILY", accent), ("  ·  ", dim), ("Regular / Bold / Italic / Bold Italic", fg)],
             ], [71]),
             row_h,
         ),

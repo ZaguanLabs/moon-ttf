@@ -57,6 +57,8 @@ ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = ROOT / "reference" / "font_sun12x22.c"
 DIST_DIR = ROOT / "dist"
 OUTPUT = DIST_DIR / "Moon-Regular.ttf"
+VERSION = "1.500"
+FONT_REVISION = 1.5
 ASCENT = 1100
 DESCENT = -300
 CAP_HEIGHT = CAP
@@ -82,12 +84,12 @@ def read_bitmap_rows():
     return [((int(high, 16) << 8) | int(low, 16)) >> 4 for high, low in matches]
 
 
-def _wedge_accent(pen, x0, y0, x1, y1, w_start=26, w_end=56):
+def _wedge_accent(pen, x0, y0, x1, y1, w_start=34, w_end=66):
     """Tapered calligraphic wedge for acute/grave/double-acute/double-grave."""
     style = current_style()
     if style.bold:
-        w_start = w_start * 1.24
-        w_end = w_end * 1.24
+        w_start = w_start * 1.22
+        w_end = w_end * 1.22
     dx, dy = x1 - x0, y1 - y0
     length = (dx * dx + dy * dy) ** 0.5 or 1.0
     nx, ny = -dy / length, dx / length
@@ -104,122 +106,158 @@ def _wedge_accent(pen, x0, y0, x1, y1, w_start=26, w_end=56):
     )
 
 
-def accent_shape(mark, center=300, above=True, level=0, uppercase=False, base_top=None, glyphs=None):
+def accent_shape(
+    mark,
+    center=300,
+    above=True,
+    level=0,
+    uppercase=False,
+    base_top=None,
+    glyphs=None,
+    base_override=None,
+):
     pen = recording()
     if above:
-        if base_top is not None:
+        if base_override is not None:
+            base = base_override
+        elif base_top is not None:
             base = base_top + 54
         else:
             base = 762 if uppercase else 558
-        step = 136 if (uppercase or (base_top is not None and base_top > 660)) else 148
-        base = min(920, base + level * step)
+        if base_override is None:
+            step = 144 if (uppercase or (base_top is not None and base_top > 660)) else 156
+            base = min(920, base + level * step)
     else:
         base = -62 - level * 116
         base = max(-240, base)
     x = center
 
     if mark == 0x0300:  # Grave
-        _wedge_accent(pen, x + 46, base + 12, x - 52, base + 126, w_start=26, w_end=54)
+        _wedge_accent(pen, x + 52, base + 10, x - 60, base + 142, w_start=34, w_end=66)
     elif mark == 0x0301:  # Acute
-        _wedge_accent(pen, x - 46, base + 12, x + 52, base + 126, w_start=26, w_end=54)
+        _wedge_accent(pen, x - 52, base + 10, x + 60, base + 142, w_start=34, w_end=66)
     elif mark == 0x0302:  # Circumflex
-        w_in = 62 if current_style().bold else 74
-        w_top = 24 if current_style().bold else 18
-        polygon(pen, [(x - 116, base + 12), (x - w_in, base + 12), (x + 2, base + 126), (x - w_top, base + 126)])
-        polygon(pen, [(x - w_top, base + 126), (x + w_top, base + 126), (x + 116, base + 12), (x + w_in - 4, base + 12)])
+        w_in = 56 if current_style().bold else 70
+        w_peak = 25 if current_style().bold else 20
+        y_in = base + (80 if current_style().bold else 88)
+        polygon(
+            pen,
+            [
+                (x - 126, base + 10),
+                (x - w_in, base + 10),
+                (x, y_in),
+                (x + w_in, base + 10),
+                (x + 126, base + 10),
+                (x + w_peak, base + 136),
+                (x - w_peak, base + 136),
+            ],
+            clockwise=True,
+        )
     elif mark == 0x0303:  # Tilde (lush, smooth, sculptural calligraphic wave!)
         cubics = [
-            ((x - 144, base + 34), (x - 102, base + 122), (x - 48, base + 126), (x, base + 74)),
-            ((x, base + 74), (x + 48, base + 22), (x + 102, base + 26), (x + 144, base + 114)),
+            ((x - 150, base + 32), (x - 106, base + 128), (x - 50, base + 132), (x, base + 76)),
+            ((x, base + 76), (x + 50, base + 20), (x + 106, base + 24), (x + 150, base + 120)),
         ]
         calligraphic_stroke(
-            pen, cubics, rx=28, ry=27, angle=-0.32,
-            width_fn=lambda s: 0.68 + 0.40 * sin(pi * s),
+            pen, cubics, rx=32, ry=31, angle=-0.32,
+            width_fn=lambda s: 0.74 + 0.36 * sin(pi * s),
             samples_per_seg=10,
         )
     elif mark in (0x0304, 0x0305):  # Macron / Overline
-        h_rect(pen, x - 118, base + 42, x + 118, base + 84)
+        h_rect(pen, x - 132, base + 38, x + 132, base + 90)
     elif mark == 0x0306:  # Breve (smooth curved bowl)
         cubics = [
-            ((x - 112, base + 116), (x - 86, base + 34), (x - 42, base + 24), (x, base + 24)),
-            ((x, base + 24), (x + 42, base + 24), (x + 86, base + 34), (x + 112, base + 116)),
+            ((x - 122, base + 124), (x - 94, base + 36), (x - 46, base + 24), (x, base + 24)),
+            ((x, base + 24), (x + 46, base + 24), (x + 94, base + 36), (x + 122, base + 124)),
         ]
-        calligraphic_stroke(pen, cubics, rx=20, ry=22, samples_per_seg=8)
+        calligraphic_stroke(pen, cubics, rx=25, ry=27, samples_per_seg=8)
     elif mark == 0x0307:  # Dot above
-        ellipse(pen, x, base + 64, 42, 42)
+        ellipse(pen, x, base + 70, 48, 48)
     elif mark == 0x0308:  # Diaeresis
-        ellipse(pen, x - 86, base + 64, 40, 40)
-        ellipse(pen, x + 86, base + 64, 40, 40)
+        ellipse(pen, x - 94, base + 70, 46, 46)
+        ellipse(pen, x + 94, base + 70, 46, 46)
     elif mark == 0x0309:  # Hook above (Vietnamese hỏi)
         cubics = [
-            ((x - 24, base + 128), (x + 36, base + 136), (x + 68, base + 104), (x + 68, base + 68)),
-            ((x + 68, base + 68), (x + 68, base + 30), (x + 26, base + 14), (x - 4, base + 14)),
+            ((x - 30, base + 134), (x + 40, base + 144), (x + 76, base + 110), (x + 76, base + 72)),
+            ((x + 76, base + 72), (x + 76, base + 34), (x + 30, base + 16), (x - 6, base + 16)),
         ]
-        calligraphic_stroke(pen, cubics, rx=21, ry=19, samples_per_seg=8)
-        ellipse(pen, x - 22, base + 114, 22, 22)
+        calligraphic_stroke(pen, cubics, rx=26, ry=23, samples_per_seg=8)
+        ellipse(pen, x - 26, base + 120, 27, 27)
     elif mark == 0x030A:  # Ring above (Norwegian å / Å)
-        ring(pen, x, base + 74, 72, 72, 34)
+        ring(pen, x, base + 78, 79, 79, 40)
     elif mark == 0x030B:  # Double acute
-        _wedge_accent(pen, x - 84, base + 14, x - 14, base + 126, w_start=22, w_end=46)
-        _wedge_accent(pen, x + 14, base + 14, x + 84, base + 126, w_start=22, w_end=46)
+        _wedge_accent(pen, x - 94, base + 10, x - 16, base + 140, w_start=28, w_end=56)
+        _wedge_accent(pen, x + 16, base + 10, x + 94, base + 140, w_start=28, w_end=56)
     elif mark == 0x030C:  # Caron
-        w_in = 62 if current_style().bold else 74
-        w_bot = 24 if current_style().bold else 18
-        polygon(pen, [(x - 116, base + 122), (x - w_in + 4, base + 122), (x + w_bot, base + 12), (x - w_bot, base + 12)])
-        polygon(pen, [(x - 2, base + 12), (x + w_bot, base + 12), (x + 116, base + 122), (x + w_in, base + 122)])
+        w_in = 56 if current_style().bold else 70
+        w_peak = 25 if current_style().bold else 20
+        y_in = base + (66 if current_style().bold else 58)
+        polygon(
+            pen,
+            [
+                (x - 126, base + 136),
+                (x - w_in, base + 136),
+                (x, y_in),
+                (x + w_in, base + 136),
+                (x + 126, base + 136),
+                (x + w_peak, base + 10),
+                (x - w_peak, base + 10),
+            ],
+            clockwise=True,
+        )
     elif mark == 0x030F:  # Double grave
-        _wedge_accent(pen, x - 14, base + 14, x - 84, base + 126, w_start=22, w_end=46)
-        _wedge_accent(pen, x + 84, base + 14, x + 14, base + 126, w_start=22, w_end=46)
+        _wedge_accent(pen, x - 16, base + 10, x - 94, base + 140, w_start=28, w_end=56)
+        _wedge_accent(pen, x + 94, base + 10, x + 16, base + 140, w_start=28, w_end=56)
     elif mark == 0x0311:  # Inverted breve
         cubics = [
-            ((x - 112, base + 22), (x - 86, base + 104), (x - 42, base + 114), (x, base + 114)),
-            ((x, base + 114), (x + 42, base + 114), (x + 86, base + 104), (x + 112, base + 22)),
+            ((x - 122, base + 24), (x - 94, base + 112), (x - 46, base + 124), (x, base + 124)),
+            ((x, base + 124), (x + 46, base + 124), (x + 94, base + 112), (x + 122, base + 24)),
         ]
-        calligraphic_stroke(pen, cubics, rx=20, ry=22, samples_per_seg=8)
+        calligraphic_stroke(pen, cubics, rx=25, ry=27, samples_per_seg=8)
     elif mark == 0x031B:  # Horn (Vietnamese ơ / ư / Ơ / Ư)
         hy = 656 if uppercase else 468
         cubics = [
-            ((x + 126, hy - 48), (x + 206, hy - 6), (x + 224, hy + 46), (x + 186, hy + 78)),
+            ((x + 124, hy - 50), (x + 212, hy - 6), (x + 232, hy + 48), (x + 190, hy + 84)),
         ]
-        calligraphic_stroke(pen, cubics, rx=23, ry=20)
-        ellipse(pen, x + 188, hy + 72, 25, 25)
+        calligraphic_stroke(pen, cubics, rx=27, ry=24)
+        ellipse(pen, x + 192, hy + 78, 29, 29)
     elif mark == 0x0323:  # Dot below
-        ellipse(pen, x, base - 46, 40, 40)
+        ellipse(pen, x, base - 50, 46, 46)
     elif mark == 0x0324:  # Diaeresis below
-        ellipse(pen, x - 84, base - 46, 38, 38)
-        ellipse(pen, x + 84, base - 46, 38, 38)
+        ellipse(pen, x - 92, base - 50, 44, 44)
+        ellipse(pen, x + 92, base - 50, 44, 44)
     elif mark == 0x0325:  # Ring below
-        ring(pen, x, base - 52, 62, 62, 30)
+        ring(pen, x, base - 58, 69, 69, 36)
     elif mark == 0x0326:  # Comma below
-        ellipse(pen, x + 10, base - 34, 34, 34)
-        cubics = [((x + 22, base - 38), (x + 24, base - 94), (x - 4, base - 134), (x - 44, base - 154))]
-        calligraphic_stroke(pen, cubics, rx=18, ry=14, width_fn=lambda s: 1.0 - 0.55 * s)
+        ellipse(pen, x + 12, base - 38, 40, 40)
+        cubics = [((x + 26, base - 44), (x + 28, base - 102), (x - 4, base - 146), (x - 48, base - 166))]
+        calligraphic_stroke(pen, cubics, rx=22, ry=17, width_fn=lambda s: 1.0 - 0.50 * s)
     elif mark == 0x0327:  # Cedilla
         cubics = [
-            ((x + 6, base + 60), (x + 6, base + 16), (x + 6, base - 8), (x + 20, base - 16)),
-            ((x + 20, base - 16), (x + 64, base - 26), (x + 70, base - 76), (x + 30, base - 108)),
-            ((x + 30, base - 108), (x - 8, base - 138), (x - 56, base - 130), (x - 76, base - 106)),
+            ((x + 6, base + 60), (x + 6, base + 12), (x + 6, base - 12), (x + 22, base - 20)),
+            ((x + 22, base - 20), (x + 74, base - 32), (x + 80, base - 86), (x + 34, base - 122)),
+            ((x + 34, base - 122), (x - 10, base - 154), (x - 64, base - 144), (x - 86, base - 116)),
         ]
-        calligraphic_stroke(pen, cubics, rx=22, ry=18, samples_per_seg=8)
+        calligraphic_stroke(pen, cubics, rx=27, ry=22, samples_per_seg=8)
     elif mark == 0x0328:  # Ogonek
         cubics = [
-            ((x + 58, base + 64), (x + 22, base + 4), (x + 14, base - 56), (x + 56, base - 96)),
-            ((x + 56, base - 96), (x + 88, base - 126), (x + 132, base - 118), (x + 154, base - 90)),
+            ((x + 58, base + 64), (x + 18, base + 2), (x + 10, base - 64), (x + 58, base - 108)),
+            ((x + 58, base - 108), (x + 94, base - 140), (x + 144, base - 130), (x + 166, base - 98)),
         ]
-        calligraphic_stroke(pen, cubics, rx=22, ry=18, samples_per_seg=8)
+        calligraphic_stroke(pen, cubics, rx=27, ry=22, samples_per_seg=8)
     elif mark in (0x0331, 0x0332):  # Macron below / Low line
-        h_rect(pen, x - 118, base - 64, x + 118, base - 22)
+        h_rect(pen, x - 132, base - 72, x + 132, base - 20)
     elif mark in (0x0335, 0x0336):  # Short/Long stroke overlay
-        h_rect(pen, x - 130, 260, x + 130, 306)
+        h_rect(pen, x - 134, 258, x + 134, 308)
     elif mark in (0x0337, 0x0338):  # Short/Long solidus overlay
-        segment(pen, (x - 130, 60), (x + 130, 580), 46)
+        segment(pen, (x - 132, 60), (x + 132, 580), 48)
     elif mark == 0x034F:  # Combining grapheme joiner (intentionally invisible)
         pass
     elif 0x0363 <= mark <= 0x036F and glyphs is not None:
         letter = chr(ord("a") + mark - 0x0363)
         return transformed(
             glyphs[letter],
-            Transform(0.36, 0, 0, 0.36, x - 108, base + 12),
+            Transform(0.40, 0, 0, 0.40, x - 120, base + 10),
         )
     else:
         name = unicodedata.name(chr(mark), "")
@@ -230,74 +268,74 @@ def accent_shape(mark, center=300, above=True, level=0, uppercase=False, base_to
             "GREEK KORONIS": 0x0313,
         }.get(name.replace("COMBINING ", ""))
         if alias is not None and alias != mark:
-            return accent_shape(alias, center, above, level, uppercase, base_top, glyphs)
+            return accent_shape(alias, center, above, level, uppercase, base_top, glyphs, base_override)
         below = "BELOW" in name
-        y = base - 46 if below else base + 68
+        y = base - 50 if below else base + 72
         if "DIALYTIKA TONOS" in name:
-            ellipse(pen, x - 82, y, 28)
-            ellipse(pen, x + 16, y, 28)
-            _wedge_accent(pen, x + 58, y - 34, x + 124, y + 48, w_start=20, w_end=38)
+            ellipse(pen, x - 86, y, 34)
+            ellipse(pen, x + 14, y, 34)
+            _wedge_accent(pen, x + 58, y - 38, x + 130, y + 54, w_start=25, w_end=48)
         elif "DOUBLE VERTICAL LINE" in name:
-            rectangle(pen, x - 56, y - 54, x - 22, y + 54)
-            rectangle(pen, x + 22, y - 54, x + 56, y + 54)
+            rectangle(pen, x - 60, y - 58, x - 20, y + 58)
+            rectangle(pen, x + 20, y - 58, x + 60, y + 58)
         elif "VERTICAL LINE" in name:
-            rectangle(pen, x - 18, y - 58, x + 18, y + 58)
+            rectangle(pen, x - 22, y - 62, x + 22, y + 62)
         elif "DOUBLE OVERLINE" in name or "DOUBLE MACRON" in name:
-            rectangle(pen, x - 122, y - 44, x + 122, y - 12)
-            rectangle(pen, x - 122, y + 12, x + 122, y + 44)
+            rectangle(pen, x - 130, y - 48, x + 130, y - 10)
+            rectangle(pen, x - 130, y + 10, x + 130, y + 48)
         elif "DOUBLE LOW LINE" in name or "EQUALS SIGN" in name:
-            rectangle(pen, x - 110, y - 42, x + 110, y - 12)
-            rectangle(pen, x - 110, y + 12, x + 110, y + 42)
+            rectangle(pen, x - 118, y - 46, x + 118, y - 10)
+            rectangle(pen, x - 118, y + 10, x + 118, y + 46)
         elif "TILDE" in name or "ALMOST EQUAL" in name or "HOMOTHETIC" in name:
             cubics = [
-                ((x - 116, y - 16), (x - 76, y + 52), (x - 36, y + 52), (x, y)),
-                ((x, y), (x + 36, y - 52), (x + 76, y - 52), (x + 116, y + 16)),
+                ((x - 124, y - 18), (x - 82, y + 56), (x - 38, y + 56), (x, y)),
+                ((x, y), (x + 38, y - 56), (x + 82, y - 56), (x + 124, y + 18)),
             ]
-            calligraphic_stroke(pen, cubics, rx=20, ry=20)
+            calligraphic_stroke(pen, cubics, rx=24, ry=24)
         elif "CARON" in name:
-            polyline(pen, [(x - 95, y + 44), (x, y - 40), (x + 95, y + 44)], 38)
+            polyline(pen, [(x - 104, y + 48), (x, y - 44), (x + 104, y + 48)], 45)
         elif "CIRCUMFLEX" in name:
-            polyline(pen, [(x - 95, y - 40), (x, y + 44), (x + 95, y - 40)], 38)
+            polyline(pen, [(x - 104, y - 44), (x, y + 48), (x + 104, y - 44)], 45)
         elif "BREVE" in name or "DOUBLE ARCH" in name:
             cubics = [
-                ((x - 96, y + 42), (x - 64, y - 34), (x + 64, y - 34), (x + 96, y + 42)),
+                ((x - 104, y + 46), (x - 68, y - 36), (x + 68, y - 36), (x + 104, y + 46)),
             ]
-            calligraphic_stroke(pen, cubics, rx=18, ry=19)
+            calligraphic_stroke(pen, cubics, rx=22, ry=23)
         elif "X " in name or name.endswith(" X"):
-            segment(pen, (x - 66, y - 66), (x + 66, y + 66), 34)
-            segment(pen, (x - 66, y + 66), (x + 66, y - 66), 34)
+            segment(pen, (x - 70, y - 70), (x + 70, y + 70), 40)
+            segment(pen, (x - 70, y + 70), (x + 70, y - 70), 40)
         elif "ASTERISK" in name:
-            for dx, dy in ((0, 70), (-64, 40), (64, 40)):
-                segment(pen, (x - dx, y - dy), (x + dx, y + dy), 28)
+            for dx, dy in ((0, 74), (-68, 42), (68, 42)):
+                segment(pen, (x - dx, y - dy), (x + dx, y + dy), 34)
         elif "PLUS SIGN" in name:
-            rectangle(pen, x - 72, y - 18, x + 72, y + 18)
-            rectangle(pen, x - 18, y - 72, x + 18, y + 72)
+            rectangle(pen, x - 76, y - 21, x + 76, y + 21)
+            rectangle(pen, x - 21, y - 76, x + 21, y + 76)
         elif "MINUS SIGN" in name:
-            rectangle(pen, x - 88, y - 18, x + 88, y + 18)
+            rectangle(pen, x - 94, y - 21, x + 94, y + 21)
         elif "DOT" in name:
-            ellipse(pen, x + (70 if "RIGHT" in name else 0), y, 32)
+            ellipse(pen, x + (74 if "RIGHT" in name else 0), y, 38)
         elif "RING" in name or "CANDRABINDU" in name or "FERMATA" in name:
-            ring(pen, x, y, 62, 54, 28)
+            ring(pen, x, y, 68, 60, 34)
             if "CANDRABINDU" in name or "FERMATA" in name:
-                ellipse(pen, x, y, 22)
+                ellipse(pen, x, y, 26)
         elif "SQUARE" in name:
-            rectangle(pen, x - 62, y - 52, x + 62, y + 52, clockwise=True)
+            rectangle(pen, x - 66, y - 56, x + 66, y + 56, clockwise=True)
             rectangle(pen, x - 32, y - 22, x + 32, y + 22, clockwise=False)
         elif "ZIGZAG" in name:
-            polyline(pen, [(x - 108, y - 38), (x - 38, y + 38),
-                           (x + 38, y - 38), (x + 108, y + 38)], 32)
+            polyline(pen, [(x - 114, y - 42), (x - 40, y + 42),
+                           (x + 40, y - 42), (x + 114, y + 42)], 38)
         elif "ARROW" in name:
-            arrow(pen, x - 116, x + 116, y, width=32,
+            arrow(pen, x - 122, x + 122, y, width=38,
                   left="LEFT RIGHT" in name or "LEFTWARDS" in name,
                   right="UPWARDS" not in name)
         elif "COMMA" in name or "YPOGEGRAMMENI" in name:
-            ellipse(pen, x + 8, y + 20, 26, 26)
-            cubics = [((x + 18, y + 16), (x + 20, y - 28), (x, y - 54), (x - 30, y - 66))]
-            calligraphic_stroke(pen, cubics, rx=16, ry=13, width_fn=lambda s: 1.0 - 0.5 * s)
+            ellipse(pen, x + 10, y + 22, 32, 32)
+            cubics = [((x + 22, y + 18), (x + 24, y - 30), (x, y - 60), (x - 34, y - 72))]
+            calligraphic_stroke(pen, cubics, rx=20, ry=16, width_fn=lambda s: 1.0 - 0.5 * s)
         elif "TACK" in name or "ANGLE" in name or "SEAGULL" in name:
-            polyline(pen, [(x - 78, y + 42), (x, y - 34), (x + 78, y + 42)], 34)
+            polyline(pen, [(x - 84, y + 46), (x, y - 38), (x + 84, y + 46)], 40)
         else:
-            polyline(pen, [(x - 86, y + 34), (x, y - 34), (x + 86, y + 34)], 34)
+            polyline(pen, [(x - 92, y + 38), (x, y - 38), (x + 92, y + 38)], 40)
     return pen
 
 
@@ -305,10 +343,14 @@ def is_uppercase(character):
     return character.upper() == character and character.lower() != character
 
 
-def _glyph_y_max(pen):
+def _glyph_y_bounds(pen):
     bp = BoundsPen(None)
     pen.replay(bp)
-    return bp.bounds[3] if bp.bounds else 500
+    return (bp.bounds[1], bp.bounds[3]) if bp.bounds else (0, 500)
+
+
+def _glyph_y_max(pen):
+    return _glyph_y_bounds(pen)[1]
 
 
 def compose_character(character, glyphs):
@@ -329,19 +371,32 @@ def compose_character(character, glyphs):
     inherited = unicodedata.normalize("NFD", base)[1:]
     above_level = sum(ord(mark) < 0x320 for mark in inherited)
     below_level = sum(ord(mark) >= 0x320 for mark in inherited)
+    total_above = above_level + sum(m < 0x320 and m != 0x31B for m in marks)
 
     base_top = None
     if not uppercase and base_character in TALL_LOWERCASE:
         base_top = min(736, _glyph_y_max(glyphs[base_character]))
 
+    prev_above_top = None
     for mark in marks:
         if mark == 0x031B:  # Horn attaches to upper-right shoulder without shifting stacked top marks
             parts.append(accent_shape(mark, above=True, level=0, uppercase=uppercase, glyphs=glyphs))
             continue
         above = mark < 0x320
         level = above_level if above else below_level
-        parts.append(
-            accent_shape(
+        if above and level == 0 and uppercase and total_above >= 2:
+            # Slightly tighter lower mark on stacked capitals (e.g. Vietnamese Ố/Ổ/Ắ, Ǻ)
+            # so both marks stay generously separated below the 1100 ascender ceiling.
+            mark_pen = accent_shape(
+                mark,
+                above=True,
+                level=0,
+                uppercase=True,
+                glyphs=glyphs,
+                base_override=746,
+            )
+        else:
+            mark_pen = accent_shape(
                 mark,
                 above=above,
                 level=level,
@@ -349,11 +404,21 @@ def compose_character(character, glyphs):
                 base_top=base_top if above else None,
                 glyphs=glyphs,
             )
-        )
         if above:
+            y_min, y_max = _glyph_y_bounds(mark_pen)
+            if level >= 1 and prev_above_top is not None:
+                desired_gap = 20 if uppercase else 28
+                dy = (prev_above_top + desired_gap) - y_min
+                max_dy = (1088 - y_max)
+                dy = min(dy, max_dy)
+                if abs(dy) > 0.5:
+                    mark_pen = transformed(mark_pen, Transform(1, 0, 0, 1, 0, dy))
+                    y_max += dy
+            prev_above_top = y_max
             above_level += 1
         else:
             below_level += 1
+        parts.append(mark_pen)
     return merged(*parts)
 
 
@@ -777,10 +842,10 @@ def build_style(style=REGULAR_STYLE):
         fb.setupNameTable({
             "familyName": "Moon",
             "styleName": style.style_name,
-            "uniqueFontIdentifier": f"{style.full_name} 1.400",
+            "uniqueFontIdentifier": f"{style.full_name} {VERSION}",
             "fullName": style.full_name,
             "psName": style.ps_name,
-            "version": "Version 1.400",
+            "version": f"Version {VERSION}",
             "manufacturer": "Spifflemonk",
             "designer": "Moon contributors",
             "description": "A refined serif coding font inspired by Sun 12x22, with international Latin coverage and coding ligatures.",
@@ -815,7 +880,7 @@ def build_style(style=REGULAR_STYLE):
         addOpenTypeFeaturesFromString(fb.font, feature_text)
         fb.font["head"].flags |= 0x0002
         fb.font["head"].macStyle = style.mac_style
-        fb.font["head"].fontRevision = 1.4
+        fb.font["head"].fontRevision = FONT_REVISION
         fb.font["head"].created = 3786825600
         fb.font["head"].modified = 3786825600
         DIST_DIR.mkdir(parents=True, exist_ok=True)
@@ -872,7 +937,7 @@ def build_font(styles=ALL_STYLES):
         }
     report = {
         "font": "Moon",
-        "version": "1.400",
+        "version": VERSION,
         "glyphs": len(glyph_order),
         "unicode_mappings": len(supported),
         "ligatures": len([name for name in glyph_order if name.startswith("lig.")]),

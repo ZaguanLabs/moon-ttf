@@ -44,7 +44,7 @@ class MoonFontTests(unittest.TestCase):
 
     def test_metadata_and_embedding(self):
         self.assertEqual(self.font["head"].unitsPerEm, 1000)
-        self.assertAlmostEqual(self.font["head"].fontRevision, 1.4, places=4)
+        self.assertAlmostEqual(self.font["head"].fontRevision, 1.5, places=4)
         self.assertEqual(self.font["post"].isFixedPitch, 1)
         self.assertEqual(self.font["OS/2"].fsType, 0)
         self.assertEqual(self.font["OS/2"].xAvgCharWidth, 600)

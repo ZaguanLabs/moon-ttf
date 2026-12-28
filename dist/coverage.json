@@ -1,6 +1,6 @@
 {
   "font": "Moon",
-  "version": "1.400",
+  "version": "1.500",
   "glyphs": 1612,
   "unicode_mappings": 1471,
   "ligatures": 132,
@@ -13,7 +13,7 @@
       "weight": 400,
       "italic": false,
       "glyphs": 1612,
-      "sha256": "dff74356a9706bc7928c8a34d7e2f6c95ab36196ffca28c7b21830d2c17d0fba"
+      "sha256": "7b1f1530feab0215b0cdef7329797bba1de58f13cde3d6f8ec50abc5fdd6177c"
     },
     "Bold": {
       "file": "Moon-Bold.ttf",
@@ -21,7 +21,7 @@
       "weight": 700,
       "italic": false,
       "glyphs": 1612,
-      "sha256": "a1c75cbca063ca4dc419793120d4b0ff7d816b9f659f4eb026f06d0a3fa8d423"
+      "sha256": "6302a2c27e75c0ea9cad4a6f52d1ac58bc09c657ab19cc5efbaea844bedf8d69"
     },
     "Italic": {
       "file": "Moon-Italic.ttf",
@@ -29,7 +29,7 @@
       "weight": 400,
       "italic": true,
       "glyphs": 1612,
-      "sha256": "f043fee80f74178c9e8f262f35fb213eadceabdd1e21eacf5cc03b6632770c64"
+      "sha256": "f0461c26173505500128c1868b492874dc112f10a58f54db079f34be70f5916b"
     },
     "BoldItalic": {
       "file": "Moon-BoldItalic.ttf",
@@ -37,7 +37,7 @@
       "weight": 700,
       "italic": true,
       "glyphs": 1612,
-      "sha256": "aff7a3e8f5d172d744f77da85d7d6d63ee84bc894d256fb5a524710c25f2a206"
+      "sha256": "615fe07617f6acfbba23f971beb9e2fc1a0d5d86535aa8b54ab97204c5d7c986"
     }
   },
   "blocks": {
@@ -92,5 +92,5 @@
       "missing": []
     }
   },
-  "sha256": "dff74356a9706bc7928c8a34d7e2f6c95ab36196ffca28c7b21830d2c17d0fba"
+  "sha256": "7b1f1530feab0215b0cdef7329797bba1de58f13cde3d6f8ec50abc5fdd6177c"
 }
